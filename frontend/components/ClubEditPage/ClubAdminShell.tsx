@@ -25,6 +25,7 @@ import {
   ADMIN_NAVY,
   ADMIN_PAD_FIELD,
   ADMIN_RADIUS,
+  adminScrollbar,
 } from './adminTheme'
 
 export type AdminNavItem = {
@@ -43,6 +44,11 @@ const Page = styled.div`
   min-height: 0;
   overflow: hidden;
   overscroll-behavior: none;
+  ${adminScrollbar}
+
+  * {
+    ${adminScrollbar}
+  }
 `
 
 const Frame = styled.div`

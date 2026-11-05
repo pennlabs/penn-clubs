@@ -1,3 +1,5 @@
+import { css } from 'styled-components'
+
 export const ADMIN_NAVY = '#1f2049'
 export const ADMIN_CANVAS = '#f3f3f3'
 export const ADMIN_LINE = '#dbdbdb'
@@ -13,3 +15,31 @@ export const ADMIN_PAD_SECTION = '32px'
 export const ADMIN_FONT = '0.875rem'
 export const ADMIN_GRADIENT =
   'linear-gradient(208deg, #50a2c8 6%, #48598b 79%)'
+
+export const adminScrollbar = css`
+  scrollbar-width: thin;
+  scrollbar-color: #c4c4c4 #f3f3f3;
+
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: #f3f3f3;
+    border-radius: 8px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #c4c4c4;
+    border-radius: 8px;
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background: #a8a8a8;
+  }
+
+  &::-webkit-scrollbar-corner {
+    background: #f3f3f3;
+  }
+`
