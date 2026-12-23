@@ -42,9 +42,9 @@ describe('Membership request tests', () => {
 
     // approve membership
     cy.visit('/club/pppjo/edit/member')
-    cy.contains('Membership Requests').should('be.visible')
-
-    cy.contains('.button:visible', 'Accept').click()
+    cy.contains('button', 'Requests').click()
+    cy.get('button[aria-label^="Accept"]').first().click()
+    cy.contains('Request accepted').should('be.visible')
   })
 
   it('Can remove membership', () => {

@@ -12,9 +12,8 @@ import ClubEditCard from '../components/ClubEditPage/ClubEditCard'
 import ClubManagementCard from '../components/ClubEditPage/ClubManagementCard'
 import EventsCard from '../components/ClubEditPage/EventsCard'
 import FilesCard from '../components/ClubEditPage/FilesCard'
-import InviteCard from '../components/ClubEditPage/InviteCard'
 import MemberExperiencesCard from '../components/ClubEditPage/MemberExperiencesCard'
-import MembersCard from '../components/ClubEditPage/MembersCard'
+import MembershipWorkspace from '../components/ClubEditPage/MembershipWorkspace'
 import ReachCards from '../components/ClubEditPage/ReachCards'
 import RecruitmentWorkspace from '../components/ClubEditPage/RecruitmentWorkspace'
 import {
@@ -48,7 +47,6 @@ import {
   OBJECT_TAB_MEMBERSHIP_LABEL,
   OBJECT_TAB_RECRUITMENT_LABEL,
   SHOW_APPLICATIONS,
-  SHOW_MEMBERSHIP_REQUEST,
   SHOW_ORG_MANAGEMENT,
   SITE_NAME,
 } from '../utils/branding'
@@ -58,7 +56,6 @@ import ApplicationsCard from './ClubEditPage/ApplicationsCard'
 import ClubEditTabView from './ClubEditPage/ClubEditTabView'
 import ClubFairCard from './ClubEditPage/ClubFairCard'
 import DeleteClubCard from './ClubEditPage/DeleteClubCard'
-import PotentialMemberCard from './ClubEditPage/PotentialMemberCard'
 import QuestionsCard from './ClubEditPage/QuestionsCard'
 import RenewCard from './ClubEditPage/RenewCard'
 import ClubMetadata from './ClubMetadata'
@@ -281,41 +278,7 @@ const ClubForm = ({
       {
         name: 'member',
         label: OBJECT_TAB_MEMBERSHIP_LABEL,
-        content: (
-          <>
-            <InviteCard club={club} />
-            {SHOW_MEMBERSHIP_REQUEST && (
-              <PotentialMemberCard
-                club={club}
-                source="membershiprequests"
-                actions={[
-                  {
-                    name: 'Accept',
-                    icon: 'check',
-                    onClick: async (id: string): Promise<void> => {
-                      await doApiRequest(
-                        `/clubs/${club.code}/membershiprequests/${id}/accept/?format=json`,
-                        { method: 'POST' },
-                      )
-                    },
-                  },
-                  {
-                    name: 'Delete',
-                    className: 'is-danger',
-                    icon: 'trash',
-                    onClick: async (id: string): Promise<void> => {
-                      await doApiRequest(
-                        `/clubs/${club.code}/membershiprequests/${id}/?format=json`,
-                        { method: 'DELETE' },
-                      )
-                    },
-                  },
-                ]}
-              />
-            )}
-            <MembersCard club={club} />
-          </>
-        ),
+        content: <MembershipWorkspace club={club} />,
         disabled: !isEdit,
       },
       {

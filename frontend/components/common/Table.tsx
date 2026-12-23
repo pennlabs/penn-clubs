@@ -1,5 +1,7 @@
 import {
+  CSSProperties,
   ReactElement,
+  ReactNode,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -33,9 +35,17 @@ import {
 const TABLE_LINE = '#e2e2e9'
 const TABLE_RULE = '#eaeef2'
 const TABLE_HEAD = '#f6f8fa'
-const SHEET_HEAD = '#e9ecf6'
-const SHEET_SELECTED = '#eef0ff'
+const SHEET_SELECTED = '#f0f1fe'
 const SHEET_PILL = '#cfcfd8'
+const SHEET_INK = '#1f2049'
+const SHEET_MUTED = '#5a5a6b'
+const SHEET_ACCENT = '#4954f4'
+
+const SELECT_WIDTH = 40
+const ACTIONS_WIDTH = 88
+const MIN_COLUMN_WIDTH = 72
+// before anyone resizes them, columns are never narrower than this
+const AUTO_COLUMN_WIDTH = 80
 
 const FocusableTr = styled.tr`
   cursor: pointer;
@@ -77,6 +87,14 @@ type tableProps = {
   isRowSelected?: (row: Row) => boolean
   fillParent?: boolean
   resizable?: boolean
+  /** Replaces the search and filters, for acting on the selected rows. */
+  selectionBar?: ReactNode
+  /** Says what belongs here while there is nothing yet. */
+  emptyMessage?: string
+  /** Shown as one more line under the rows, such as a button to add one. */
+  lastRow?: ReactNode
+  /** Names the total when everything fits on one page. */
+  countLabel?: (count: number) => string
 }
 
 const Styles = styled.div<{ $fill?: boolean }>`
@@ -103,6 +121,7 @@ const SearchWrapper = styled.div<{ $sheet?: boolean }>`
   ${mediaMaxWidth(MD)} {
     width: ${({ $sheet }) => ($sheet ? 'auto' : '100%')};
     margin: 0;
+    ${({ $sheet }) => $sheet && 'flex: 1; min-width: 0;'}
   }
 `
 
@@ -111,9 +130,14 @@ const SearchIcon = styled.span`
   right: 12px;
   top: 50%;
   transform: translateY(-50%);
-  color: #9aa0a6;
+  color: ${SHEET_MUTED};
   pointer-events: none;
   display: inline-flex;
+
+  /* leaves room for the words */
+  ${mediaMaxWidth(MD)} {
+    display: none;
+  }
 `
 
 const Toolbar = styled.div<{ $sheet?: boolean }>`
@@ -125,12 +149,14 @@ const Toolbar = styled.div<{ $sheet?: boolean }>`
   flex-wrap: wrap;
   background: ${({ $sheet }) => ($sheet ? 'transparent' : WHITE)};
   border-bottom: ${({ $sheet }) => ($sheet ? '0' : `1px solid ${TABLE_LINE}`)};
+  /* the same height for the filters as for the selection */
+  min-height: ${({ $sheet }) => ($sheet ? '48px' : '0')};
   padding: ${({ $sheet }) => ($sheet ? '0 0 12px' : '0.65rem 0.85rem')};
 `
 
-const ToolbarLeft = styled.div`
+const ToolbarLeft = styled.div<{ $sheet?: boolean }>`
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: ${({ $sheet }) => ($sheet ? 'nowrap' : 'wrap')};
   align-items: center;
   gap: 0.5rem;
   flex: 1;
@@ -138,14 +164,14 @@ const ToolbarLeft = styled.div`
 `
 
 const Input = styled.input<{ $sheet?: boolean }>`
-  border: 1px solid ${({ $sheet }) => ($sheet ? SHEET_PILL : TABLE_LINE)};
+  border: 1px solid ${TABLE_LINE};
   outline: none;
   color: ${CLUBS_GREY};
   width: 100%;
   font-size: 0.875rem;
-  padding: ${({ $sheet }) => ($sheet ? '8px 34px 8px 14px' : '8px 10px')};
+  padding: 8px 10px;
   background: ${WHITE};
-  border-radius: ${({ $sheet }) => ($sheet ? '999px' : '8px')};
+  border-radius: 8px;
   box-shadow: none;
   font-family: ${BODY_FONT};
 
@@ -155,6 +181,34 @@ const Input = styled.input<{ $sheet?: boolean }>`
     background: ${WHITE};
     border-color: #c4c4c4;
     box-shadow: none;
+  }
+
+  ${({ $sheet }) =>
+    $sheet &&
+    `
+    &&& {
+      height: 36px;
+      padding: 0 34px 0 10px;
+      border-color: ${SHEET_PILL};
+      border-radius: 6px;
+      color: ${SHEET_INK};
+    }
+
+    &&&::placeholder {
+      color: ${SHEET_MUTED};
+      opacity: 1;
+    }
+
+    &&&:hover {
+      border-color: #a9a9b8;
+    }
+
+    &&&:focus {
+      border-color: ${SHEET_ACCENT};
+    }
+  `}
+  ${mediaMaxWidth(MD)} {
+    ${({ $sheet }) => $sheet && '&&& { padding-right: 10px; }'}
   }
 `
 
@@ -168,8 +222,8 @@ const ColumnsButton = styled.button<{ $sheet?: boolean }>`
   appearance: none;
   background: ${WHITE};
   border: 1px solid ${({ $sheet }) => ($sheet ? SHEET_PILL : TABLE_LINE)};
-  border-radius: ${({ $sheet }) => ($sheet ? '999px' : '8px')};
-  color: #24292f;
+  border-radius: ${({ $sheet }) => ($sheet ? '6px' : '8px')};
+  color: ${({ $sheet }) => ($sheet ? SHEET_INK : '#24292f')};
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -177,10 +231,11 @@ const ColumnsButton = styled.button<{ $sheet?: boolean }>`
   font-family: ${BODY_FONT};
   font-size: 0.875rem;
   font-weight: 500;
-  padding: ${({ $sheet }) => ($sheet ? '8px 14px' : '0.45rem 0.7rem')};
+  min-height: ${({ $sheet }) => ($sheet ? '36px' : '0')};
+  padding: ${({ $sheet }) => ($sheet ? '0 12px' : '0.45rem 0.7rem')};
 
   &:hover {
-    background: ${HOVER_GRAY};
+    background: ${({ $sheet }) => ($sheet ? '#f5f5f8' : HOVER_GRAY)};
   }
 `
 
@@ -233,32 +288,46 @@ const TableFrame = styled.div<{ $sheet?: boolean; $fill?: boolean }>`
   `}
 `
 
+/* Reaches down over the rows, so an edge can be grabbed at any height. */
 const ResizeHandle = styled.div`
   position: absolute;
   top: 0;
-  right: -10px;
-  width: 20px;
-  height: 100%;
+  right: -5px;
+  width: 9px;
+  height: var(--rows-height, 100%);
   cursor: col-resize;
+  touch-action: none;
   user-select: none;
   z-index: 4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
 
   &::after {
     content: '';
-    width: 4px;
-    height: 18px;
-    border-radius: 999px;
-    background: #c5c8d8;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 4px;
+    width: 1px;
+    background: ${TABLE_LINE};
+    opacity: 0;
     pointer-events: none;
   }
 
-  &:hover::after,
-  &:active::after {
-    background: #4954f4;
+  &:focus {
+    outline: none;
+  }
+
+  &&:hover::after,
+  &&:active::after,
+  &&:focus-visible::after {
+    left: 3px;
+    width: 2px;
+    background: ${SHEET_ACCENT};
+    opacity: 1;
+  }
+
+  /* a finger on an edge should scroll the table */
+  @media (hover: none) {
+    display: none;
   }
 `
 
@@ -269,10 +338,12 @@ const TableScroll = styled.div<{
 }>`
   overflow: auto;
   max-height: ${({ $fill }) => ($fill ? 'none' : '36rem')};
-  ${({ $fill }) => $fill && 'flex: 1; min-height: 0;'}
+  /* the total follows the last row of a sheet */
+  ${({ $fill, $sheet }) =>
+    $fill && `flex: ${$sheet ? '0 1 auto' : 1}; min-height: 0;`}
   width: 100%;
   scrollbar-width: thin;
-  scrollbar-color: #c4c4c4 #f3f3f3;
+  scrollbar-color: #c4c4c4 transparent;
 
   &::-webkit-scrollbar {
     width: 8px;
@@ -280,8 +351,7 @@ const TableScroll = styled.div<{
   }
 
   &::-webkit-scrollbar-track {
-    background: #f3f3f3;
-    border-radius: 8px;
+    background: transparent;
   }
 
   &::-webkit-scrollbar-thumb {
@@ -294,7 +364,7 @@ const TableScroll = styled.div<{
   }
 
   &::-webkit-scrollbar-corner {
-    background: #f3f3f3;
+    background: transparent;
   }
 
   table.table {
@@ -310,11 +380,12 @@ const TableScroll = styled.div<{
   table.table th,
   table.table td {
     border: 0 !important;
-    border-bottom: ${({ $sheet }) =>
-      $sheet ? '0' : `1px solid ${TABLE_RULE}`} !important;
+    border-bottom: 1px solid
+      ${({ $sheet }) => ($sheet ? TABLE_LINE : TABLE_RULE)} !important;
     color: #1f2049;
     font-size: 0.875rem;
-    padding: ${({ $sheet }) => ($sheet ? '11px 16px' : '10px 14px')};
+    height: ${({ $sheet }) => ($sheet ? '40px' : 'auto')};
+    padding: ${({ $sheet }) => ($sheet ? '0 10px' : '10px 14px')};
     text-align: left;
     vertical-align: middle;
     white-space: nowrap;
@@ -323,11 +394,16 @@ const TableScroll = styled.div<{
   }
 
   table.table thead th {
-    background: ${({ $sheet }) => ($sheet ? SHEET_HEAD : TABLE_HEAD)};
+    background: ${({ $sheet }) => ($sheet ? WHITE : TABLE_HEAD)};
     border-bottom: ${({ $sheet }) =>
       $sheet ? '0' : `1px solid ${TABLE_LINE}`} !important;
-    color: ${({ $sheet }) => ($sheet ? '#1f2049' : '#57606a')};
-    font-weight: 600;
+    /* borders of a sticky cell scroll away, so the sheet draws its lines */
+    box-shadow: ${({ $sheet }) =>
+      $sheet
+        ? `inset 0 1px ${TABLE_LINE}, inset 0 -1px ${TABLE_LINE}`
+        : 'none'};
+    color: ${({ $sheet }) => ($sheet ? SHEET_MUTED : '#57606a')};
+    font-weight: ${({ $sheet }) => ($sheet ? 400 : 600)};
     overflow: visible;
     position: sticky;
     top: 0;
@@ -336,20 +412,14 @@ const TableScroll = styled.div<{
     text-align: left;
   }
 
-  table.table thead:hover ${ResizeHandle} {
+  /* pointing at the headings shows where the columns can be resized */
+  table.table thead:hover ${ResizeHandle}::after {
     opacity: 1;
   }
 
-  table.table thead th:first-child {
-    border-radius: ${({ $sheet }) => ($sheet ? '8px 0 0 8px' : '0')};
-  }
-
-  table.table thead th:last-child {
-    border-radius: ${({ $sheet }) => ($sheet ? '0 8px 8px 0' : '0')};
-  }
-
   table.table tbody tr:last-child td {
-    border-bottom: 0 !important;
+    border-bottom: ${({ $sheet }) =>
+      $sheet ? `1px solid ${TABLE_LINE}` : '0'} !important;
   }
 
   table.table thead th[data-sortable='true'] {
@@ -357,7 +427,7 @@ const TableScroll = styled.div<{
   }
 
   table.table tbody tr:hover td {
-    background: ${({ $sheet }) => ($sheet ? '#f7f8fb' : TABLE_HEAD)};
+    background: ${({ $sheet }) => ($sheet ? '#f8f8fb' : TABLE_HEAD)};
   }
 
   table.table tbody tr[data-selected='true'] td {
@@ -370,10 +440,65 @@ const TableScroll = styled.div<{
 
   table.table th[data-column='select'],
   table.table td[data-column='select'] {
-    padding-left: 14px;
-    padding-right: 10px;
+    padding-left: 0;
+    padding-right: 0;
     text-align: center;
-    width: 52px;
+    width: ${SELECT_WIDTH}px;
+  }
+
+  ${({ $sheet }) =>
+    $sheet &&
+    `
+    table.table th[data-sortable='true']:hover {
+      background: #f5f5f8;
+      color: ${SHEET_INK};
+    }
+
+    /* a row shows its checkbox and buttons when it is pointed at */
+    @media (hover: hover) {
+      table.table tbody tr:not(:hover):not(:focus-within) {
+        td[data-column='Actions'] > * {
+          opacity: 0;
+        }
+      }
+
+      table.table:not([data-selecting]) tbody
+        tr:not(:hover):not(:focus-within) {
+        td[data-column='select'] > * {
+          opacity: 0;
+        }
+      }
+    }
+  `}
+`
+
+const LastRow = styled.div`
+  display: flex;
+  align-items: center;
+  /* stays put while the columns scroll sideways */
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  height: 40px;
+  border-bottom: 1px solid ${TABLE_LINE};
+`
+
+const HiddenLabel = styled.span`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+`
+
+const SortArrow = styled.span<{ $active: boolean }>`
+  display: inline-flex;
+  margin-left: 6px;
+  vertical-align: middle;
+  opacity: ${({ $active }) => ($active ? 1 : 0)};
+
+  th:hover > & {
+    opacity: ${({ $active }) => ($active ? 1 : 0.5)};
   }
 `
 
@@ -403,7 +528,7 @@ const Footer = styled.div<{ $sheet?: boolean }>`
   gap: 12px 16px;
   justify-content: space-between;
   min-height: 48px;
-  padding: ${({ $sheet }) => ($sheet ? '10px 0 0' : '8px 14px')};
+  padding: ${({ $sheet }) => ($sheet ? '6px 0 6px 12px' : '8px 14px')};
 `
 
 const FooterLeft = styled.div`
@@ -414,18 +539,20 @@ const FooterLeft = styled.div`
   gap: 14px;
 `
 
-const FooterRight = styled.div`
+const FooterRight = styled.div<{ $sheet?: boolean }>`
   align-items: center;
   display: inline-flex;
   flex-shrink: 0;
+  /* the feedback button is in this corner */
+  margin-right: ${({ $sheet }) => ($sheet ? '48px' : '0')};
 `
 
-const Pager = styled.div`
+const Pager = styled.div<{ $sheet?: boolean }>`
   display: inline-flex;
   align-items: center;
   height: 32px;
   border: 1px solid ${TABLE_LINE};
-  border-radius: 8px;
+  border-radius: ${({ $sheet }) => ($sheet ? '0' : '8px')};
   overflow: hidden;
   background: ${WHITE};
 `
@@ -523,25 +650,32 @@ function renderHeader(header: unknown): ReactElement<any> | string {
 
 const sheetFilterStyles = {
   ...selectMenuStyles,
-  container: (style) => ({ ...style, width: 148 }),
+  container: (style) => ({
+    ...style,
+    width: 148,
+    [mediaMaxWidth(MD)]: { width: 104 },
+  }),
   control: (style, state) => ({
     ...style,
     minHeight: 36,
     height: 36,
-    borderRadius: 999,
-    borderColor: state.isFocused ? '#4954f4' : SHEET_PILL,
+    borderRadius: 6,
+    borderColor: state.isFocused ? SHEET_ACCENT : SHEET_PILL,
     boxShadow: 'none',
     backgroundColor: '#fff',
     fontSize: '0.875rem',
+    '&:hover': { borderColor: state.isFocused ? SHEET_ACCENT : '#a9a9b8' },
   }),
   valueContainer: (style) => ({
     ...style,
     padding: '0 8px',
   }),
+  placeholder: (style) => ({ ...style, margin: 0, color: SHEET_MUTED }),
+  indicatorsContainer: (style) => ({ ...style, height: 34 }),
   dropdownIndicator: (style) => ({
     ...style,
-    padding: '6px 10px',
-    color: '#757575',
+    padding: '6px 8px',
+    color: SHEET_MUTED,
   }),
 }
 
@@ -595,6 +729,10 @@ const Table = ({
   isRowSelected,
   fillParent = false,
   resizable = false,
+  selectionBar,
+  emptyMessage: nothingYet = 'No items',
+  lastRow,
+  countLabel,
 }: tableProps): ReactElement<any> => {
   const sheet = variant === 'sheet'
   const [searchQuery, setSearchQuery] = useState<string>('')
@@ -603,43 +741,37 @@ const Table = ({
   const [hiddenColumns, setHiddenColumns] = useState<Record<string, boolean>>(
     {},
   )
-  const [columnWidths, setColumnWidths] = useState<Record<string, number>>({})
-  const resizeDrag = useRef<{
-    name: string
-    startX: number
-    startWidth: number
-    moved: boolean
-  } | null>(null)
+  // empty until someone resizes a column; until then they share the space
+  const [chosenWidths, setChosenWidths] = useState<Record<string, number>>({})
+  const [space, setSpace] = useState({ width: 720, height: 0 })
+  const resizeDrag = useRef<{ startX: number; startWidth: number } | null>(null)
   const [columnsOpen, setColumnsOpen] = useState(false)
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0 })
   const columnsRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const tableRef = useRef<HTMLTableElement>(null)
 
-  useEffect(() => {
-    if (!resizable) {
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current
+    const rows = tableRef.current
+    if (!resizable || !scroll || !rows) {
       return
     }
-    const onMove = (event: MouseEvent) => {
-      const drag = resizeDrag.current
-      if (!drag) {
-        return
-      }
-      const next = Math.max(64, drag.startWidth + (event.clientX - drag.startX))
-      if (Math.abs(event.clientX - drag.startX) > 3) {
-        drag.moved = true
-      }
-      setColumnWidths((current) => ({ ...current, [drag.name]: next }))
+    const measure = () => {
+      const width = scroll.clientWidth
+      const height = Math.min(scroll.clientHeight, rows.offsetHeight)
+      setSpace((current) =>
+        current.width === width && current.height === height
+          ? current
+          : { width, height },
+      )
     }
-    const onUp = () => {
-      resizeDrag.current = null
-    }
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
-    return () => {
-      window.removeEventListener('mousemove', onMove)
-      window.removeEventListener('mouseup', onUp)
-    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(scroll)
+    observer.observe(rows)
+    return () => observer.disconnect()
   }, [resizable])
 
   useEffect(() => {
@@ -685,52 +817,49 @@ const Table = ({
     [columns, hiddenColumns],
   )
 
-  const columnNames = visibleColumnDefs.map((column) => column.name).join('|')
-
-  useLayoutEffect(() => {
+  const columnWidths = useMemo(() => {
+    const widths: Record<string, number> = {}
     if (!resizable) {
-      return
+      return widths
     }
-    const container = scrollRef.current?.clientWidth || 720
-    setColumnWidths((current) => {
-      const next = { ...current }
-      let changed = false
-      const hasSelect = visibleColumnDefs.some(
-        (column) => column.name === 'select',
-      )
-      if (hasSelect && next.select == null) {
-        next.select = 52
-        changed = true
+    let left = space.width
+    const open: Row[] = []
+    visibleColumnDefs.forEach((column) => {
+      const width =
+        column.name === 'select'
+          ? SELECT_WIDTH
+          : isLockedColumn(column.name, column.label)
+            ? ACTIONS_WIDTH
+            : chosenWidths[column.name]
+      if (width == null) {
+        open.push(column)
+      } else {
+        widths[column.name] = width
+        left -= width
       }
-      const content = visibleColumnDefs.filter(
-        (column) => column.name !== 'select',
-      )
-      const selectW = hasSelect ? 52 : 0
-      const first = content[0]
-      if (first && next[first.name] == null) {
-        next[first.name] = Math.round((container - selectW) * 0.25)
-        changed = true
-      }
-      const rest = content.slice(1)
-      const restShare =
-        rest.length > 0
-          ? Math.max(
-              120,
-              Math.floor(
-                (container - selectW - (first ? next[first.name] : 0)) /
-                  rest.length,
-              ),
-            )
-          : 0
-      rest.forEach((column) => {
-        if (next[column.name] == null) {
-          next[column.name] = restShare
-          changed = true
-        }
-      })
-      return changed ? next : current
     })
-  }, [resizable, columnNames])
+    // give the narrowest their minimum first, then split up what remains
+    open.sort((a, b) => (a.grow ?? 1) - (b.grow ?? 1))
+    let shares = open.reduce((sum, { grow = 1 }) => sum + grow, 0)
+    open.forEach(({ name, grow = 1 }) => {
+      const width = Math.max(
+        AUTO_COLUMN_WIDTH,
+        Math.floor((left * grow) / shares),
+      )
+      widths[name] = width
+      left -= width
+      shares -= grow
+    })
+    return widths
+  }, [resizable, space.width, visibleColumnDefs, chosenWidths])
+
+  // the others keep their width, so only the edge being moved moves
+  const resizeColumn = (name: string, width: number) =>
+    setChosenWidths((current) => ({
+      ...columnWidths,
+      ...current,
+      [name]: Math.max(MIN_COLUMN_WIDTH, Math.round(width)),
+    }))
 
   const memoColumns = useMemo(
     () =>
@@ -866,11 +995,23 @@ const Table = ({
   }
 
   const tableWidth = visibleColumnDefs.reduce(
-    (sum, column) =>
-      sum +
-      (columnWidths[column.name] || (column.name === 'select' ? 52 : 140)),
+    (sum, { name }) => sum + (columnWidths[name] ?? 0),
     0,
   )
+
+  // the last column takes the space that is left over
+  const cellWidth = (name: string, index: number) =>
+    resizable
+      ? {
+          width:
+            index === visibleColumnDefs.length - 1
+              ? undefined
+              : columnWidths[name],
+        }
+      : {
+          width: name === 'select' ? SELECT_WIDTH : undefined,
+          minWidth: name === 'select' ? SELECT_WIDTH : 80,
+        }
 
   const renderCells = (row: { original: Row; id: string }) =>
     visibleColumnDefs.map((column, i) => (
@@ -878,11 +1019,7 @@ const Table = ({
         key={column.name ?? i}
         data-column={column.name}
         style={{
-          width:
-            columnWidths[column.name] ||
-            (column.name === 'select' ? 52 : undefined),
-          minWidth:
-            columnWidths[column.name] || (column.name === 'select' ? 52 : 80),
+          ...cellWidth(column.name, i),
           textAlign: column.name === 'select' ? 'center' : 'left',
         }}
       >
@@ -912,7 +1049,7 @@ const Table = ({
 
   const emptyMessage =
     data.length === 0
-      ? 'No items'
+      ? nothingYet
       : 'No matches were found. Please change your filters.'
   const emptyRow = (
     <tr>
@@ -925,9 +1062,11 @@ const Table = ({
   const selectedAttr = (original: Row) =>
     isRowSelected?.(original) ? 'true' : undefined
 
-  const toolbar = (
+  const toolbar = selectionBar ? (
+    <Toolbar $sheet={sheet}>{selectionBar}</Toolbar>
+  ) : (
     <Toolbar $sheet={sheet}>
-      <ToolbarLeft>
+      <ToolbarLeft $sheet={sheet}>
         {!hideSearch && (
           <SearchWrapper $sheet={sheet}>
             <Input
@@ -954,7 +1093,7 @@ const Table = ({
           filterOptions.map((filterOption) => (
             <div
               key={filterOption.label}
-              style={{ minWidth: sheet ? 148 : 160 }}
+              style={{ minWidth: sheet ? 100 : 160 }}
             >
               <Select
                 value={
@@ -1041,8 +1180,18 @@ const Table = ({
       $sheet={sheet}
       $fill={fillParent}
       $resizable={resizable}
+      style={
+        {
+          '--rows-height':
+            page.length > 0 && space.height ? `${space.height}px` : undefined,
+        } as CSSProperties
+      }
     >
       <table
+        ref={tableRef}
+        data-selecting={
+          page.some((row) => isRowSelected?.(row.original)) ? 'true' : undefined
+        }
         className={sheet ? 'table' : 'table is-fullwidth'}
         {...getTableProps()}
         style={resizable ? { width: tableWidth, minWidth: '100%' } : undefined}
@@ -1067,46 +1216,84 @@ const Table = ({
                       ...(headerProps as { style?: object }).style,
                       position: 'sticky',
                       textAlign: name === 'select' ? 'center' : 'left',
-                      width:
-                        columnWidths[name] ||
-                        (name === 'select' ? 52 : undefined),
-                      minWidth:
-                        columnWidths[name] || (name === 'select' ? 52 : 80),
-                    }}
-                    onClick={(event) => {
-                      if (resizeDrag.current?.moved) {
-                        event.preventDefault()
-                        event.stopPropagation()
-                      }
+                      ...cellWidth(name, index),
+                      // above the next heading, which would cover the edge
+                      zIndex: resizable
+                        ? headerGroup.headers.length - index
+                        : undefined,
                     }}
                   >
-                    {renderHeader(header)}
-                    {sortable && (
+                    {sheet && name === 'Actions' ? (
+                      <HiddenLabel>Actions</HiddenLabel>
+                    ) : (
+                      renderHeader(header)
+                    )}
+                    {sortable && sheet && (
+                      <SortArrow $active={column.isSorted} aria-hidden="true">
+                        <Icon
+                          name={
+                            column.isSortedDesc ? 'chevron-down' : 'chevron-up'
+                          }
+                          fitSize
+                          size="0.75rem"
+                        />
+                      </SortArrow>
+                    )}
+                    {sortable && !sheet && (
                       <SortIndicator
                         isSorted={column.isSorted}
                         isSortedDesc={column.isSortedDesc}
                       />
                     )}
-                    {resizable && name !== 'select' && (
-                      <ResizeHandle
-                        onMouseDown={(event) => {
-                          event.preventDefault()
-                          event.stopPropagation()
-                          const th = event.currentTarget.parentElement
-                          resizeDrag.current = {
-                            name,
-                            startX: event.clientX,
-                            startWidth:
-                              th?.getBoundingClientRect().width || 140,
-                            moved: false,
-                          }
-                        }}
-                        onClick={(event) => {
-                          event.preventDefault()
-                          event.stopPropagation()
-                        }}
-                      />
-                    )}
+                    {resizable &&
+                      index < headerGroup.headers.length - 1 &&
+                      !isLockedColumn(name, def?.label) && (
+                        <ResizeHandle
+                          role="separator"
+                          aria-orientation="vertical"
+                          aria-label={`Resize ${columnLabel(def)}`}
+                          aria-valuenow={columnWidths[name]}
+                          aria-valuemin={MIN_COLUMN_WIDTH}
+                          tabIndex={0}
+                          title="Drag to resize, double-click to reset"
+                          onPointerDown={(event) => {
+                            if (event.button !== 0) {
+                              return
+                            }
+                            event.currentTarget.setPointerCapture(
+                              event.pointerId,
+                            )
+                            resizeDrag.current = {
+                              startX: event.clientX,
+                              startWidth: columnWidths[name],
+                            }
+                          }}
+                          onPointerMove={(event) => {
+                            const drag = resizeDrag.current
+                            if (drag) {
+                              resizeColumn(
+                                name,
+                                drag.startWidth + event.clientX - drag.startX,
+                              )
+                            }
+                          }}
+                          onLostPointerCapture={() => {
+                            resizeDrag.current = null
+                          }}
+                          onKeyDown={(event) => {
+                            const step = { ArrowLeft: -16, ArrowRight: 16 }[
+                              event.key
+                            ]
+                            if (step) {
+                              event.preventDefault()
+                              resizeColumn(name, columnWidths[name] + step)
+                            }
+                          }}
+                          onDoubleClick={() => setChosenWidths({})}
+                          // the heading sorts when it is clicked
+                          onClick={(event) => event.stopPropagation()}
+                        />
+                      )}
                   </th>
                 )
               })}
@@ -1195,10 +1382,21 @@ const Table = ({
           </tbody>
         )}
       </table>
+      {lastRow && <LastRow>{lastRow}</LastRow>}
     </TableScroll>
   )
 
-  const footer = (
+  // a short list needs only its total
+  const paged =
+    !sheet || tableData.length > initialPageSize || pageSize !== initialPageSize
+
+  const footer = !paged ? (
+    <Footer $sheet>
+      <FooterLeft>
+        {countLabel?.(tableData.length) ?? `${tableData.length} in total`}
+      </FooterLeft>
+    </Footer>
+  ) : (
     <Footer $sheet={sheet}>
       <FooterLeft>
         <span>
@@ -1234,8 +1432,8 @@ const Table = ({
           </div>
         </label>
       </FooterLeft>
-      <FooterRight>
-        <Pager>
+      <FooterRight $sheet={sheet}>
+        <Pager $sheet={sheet}>
           <FooterButton
             type="button"
             onClick={() => gotoPage(0)}

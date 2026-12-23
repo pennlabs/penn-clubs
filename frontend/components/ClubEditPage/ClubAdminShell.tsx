@@ -693,7 +693,7 @@ export default function ClubAdminShell({
             <Canvas
               className="admin-canvas"
               id="club-edit-content"
-              $plain={active === 'recruitment'}
+              $plain={active === 'member' || active === 'recruitment'}
             >
               {children}
             </Canvas>
