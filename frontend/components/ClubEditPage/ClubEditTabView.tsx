@@ -22,7 +22,7 @@ const PRIMARY_TAB_NAMES = [
 const EXTRA_TAB_NAMES = ['applications', 'notes', 'organization']
 
 // these tabs render their own heading
-const SELF_TITLED = new Set(['info', 'events'])
+const SELF_TITLED = new Set(['info', 'events', 'recruitment'])
 
 const TAB_ICONS: Record<string, string> = {
   info: 'edit',
@@ -129,7 +129,21 @@ const ClubEditTabView = ({
           <PageTitle>{activeTab?.label || activeName}</PageTitle>
         </PageHeading>
       )}
-      <div key={activeName}>
+      <div
+        key={activeName}
+        style={
+          activeName === 'recruitment'
+            ? {
+                display: 'flex',
+                flex: 1,
+                flexDirection: 'column',
+                height: '100%',
+                minHeight: 0,
+                overflow: 'hidden',
+              }
+            : undefined
+        }
+      >
         {typeof tabContent === 'function' ? tabContent() : tabContent}
       </div>
     </ClubAdminShell>

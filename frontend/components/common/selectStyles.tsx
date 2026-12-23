@@ -111,9 +111,7 @@ export const selectMenuStylesWhite = makeSelectStyles({
 
 export const selectCompactStyles = makeSelectStyles({
   background: '#fff',
-  minHeight: 32,
-  radius: 8,
-  fontSize: '0.8125rem',
+  minHeight: 36,
 })
 
 // For fields laid out as rows; grows when tags wrap onto a second line.

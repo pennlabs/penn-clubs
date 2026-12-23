@@ -3,7 +3,6 @@ import { useRouter } from 'next/router'
 import React, { ReactElement, useEffect, useState } from 'react'
 import { toast, TypeOptions } from 'react-toastify'
 
-import ApplicationsPage from '../components/ClubEditPage/ApplicationsPage'
 import ClubAdminShell, {
   PageHeading,
   PageTitle,
@@ -17,6 +16,7 @@ import InviteCard from '../components/ClubEditPage/InviteCard'
 import MemberExperiencesCard from '../components/ClubEditPage/MemberExperiencesCard'
 import MembersCard from '../components/ClubEditPage/MembersCard'
 import ReachCards from '../components/ClubEditPage/ReachCards'
+import RecruitmentWorkspace from '../components/ClubEditPage/RecruitmentWorkspace'
 import {
   CLUB_EDIT_ROUTE,
   CLUB_RENEW_ROUTE,
@@ -326,13 +326,12 @@ const ClubForm = ({
       {
         name: 'recruitment',
         label: OBJECT_TAB_RECRUITMENT_LABEL,
-        content: <ApplicationsCard club={club} />,
-        disabled: !SHOW_APPLICATIONS,
+        content: <RecruitmentWorkspace club={club} />,
       },
       {
         name: 'applications',
-        label: `Applications Page`,
-        content: <ApplicationsPage club={club} />,
+        label: 'Application Questions',
+        content: <ApplicationsCard club={club} />,
         disabled: !SHOW_APPLICATIONS,
       },
       {

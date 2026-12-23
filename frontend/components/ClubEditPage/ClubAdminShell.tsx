@@ -207,13 +207,18 @@ const HideWindowScrollbar = createGlobalStyle`
   }
 `
 
-const Canvas = styled.main`
+const Canvas = styled.main<{ $plain?: boolean }>`
   flex: 1;
   min-width: 0;
   min-height: 0;
   /* the right space is in here so that the scroll bar is at the window's edge */
-  padding: 24px calc(24px + var(--admin-gutter)) 32px 8px;
-  overflow: auto;
+  padding: ${({ $plain }) =>
+    $plain
+      ? '12px calc(16px + var(--admin-gutter)) 0 0'
+      : '24px calc(24px + var(--admin-gutter)) 32px 8px'};
+  overflow: ${({ $plain }) => ($plain ? 'hidden' : 'auto')};
+  display: ${({ $plain }) => ($plain ? 'flex' : 'block')};
+  flex-direction: column;
   ${THIN_SCROLLBAR}
   /* sticky bars sit flush with the top, not below the padding */
   --admin-sticky-top: -24px;
@@ -221,7 +226,7 @@ const Canvas = styled.main`
   color: ${ADMIN_NAVY};
 
   ${mediaMaxWidth(MD)} {
-    padding: 0 0 32px;
+    padding: ${({ $plain }) => ($plain ? '0' : '0 0 32px')};
     --admin-sticky-top: 0px;
   }
 
@@ -685,7 +690,11 @@ export default function ClubAdminShell({
                 }}
               />
             </MobileNav>
-            <Canvas className="admin-canvas" id="club-edit-content">
+            <Canvas
+              className="admin-canvas"
+              id="club-edit-content"
+              $plain={active === 'recruitment'}
+            >
               {children}
             </Canvas>
           </Main>
