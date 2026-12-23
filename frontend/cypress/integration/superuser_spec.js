@@ -78,11 +78,13 @@ describe(
       ]
 
       tabs.forEach((tab) => {
-        cy.get('.tabs').contains(tab).should('be.visible')
+        cy.get('nav[aria-label="Club admin"]')
+          .contains(tab)
+          .should('be.visible')
       })
 
       tabs.forEach((tab) => {
-        cy.get('.tabs').contains(tab).click()
+        cy.get('nav[aria-label="Club admin"]').contains(tab).click()
       })
     })
 
