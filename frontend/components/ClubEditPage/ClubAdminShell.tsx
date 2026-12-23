@@ -111,6 +111,7 @@ export default function ClubAdminShell({
       key={item.name}
       type="button"
       $active={item.name === active}
+      aria-current={item.name === active ? 'page' : undefined}
       onClick={() => onNavigate(item.name)}
     >
       <Icon name={item.icon} alt="" size="1.15rem" />

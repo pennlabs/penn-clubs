@@ -48,18 +48,15 @@ const ClubEditTabView = ({ tabs, tab, route }: Props): ReactElement<any> => {
   const [currentTab, setCurrentTab] = useState<string | null>(tab ?? null)
 
   useEffect(() => {
-    if (tab) {
-      setCurrentTab(tab)
-    }
+    setCurrentTab(tab ?? null)
   }, [tab])
 
   useEffect(() => {
     const handleChange = (url: string) => {
       if (url.startsWith(route)) {
-        const newTab = url.substring(route.length).match(/^\/?([^/?]*)\/?/)?.[1]
-        if (newTab) {
-          setCurrentTab(newTab)
-        }
+        const newTab = url.substring(route.length).match(/^\/?([^/?#]*)/)?.[1]
+        // the bare edit URL has no tab name and shows the first tab
+        setCurrentTab(newTab || null)
       }
     }
 
