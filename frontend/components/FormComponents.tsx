@@ -21,6 +21,14 @@ import { DynamicQuestion } from '../types'
 import { titleize } from '../utils'
 import AddressField from './ClubEditPage/AddressField'
 import { Icon } from './common'
+import {
+  selectComponents,
+  selectMenuPortalTarget,
+  selectMenuStyles,
+  selectMenuStylesWhite,
+  selectRowPickerStyles,
+  selectRowStyles,
+} from './common/selectStyles'
 import CustomOption from './CustomOption'
 import EmbedOption, {
   blockRendererFunction,
@@ -41,6 +49,93 @@ interface BasicFormField {
   helpText?: string
   placeholder?: string
   noLabel?: boolean
+  // keep the label above the input, even when the form lays out fields as rows
+  stacked?: boolean
+}
+
+const HelpTip = styled.button<{ $open?: boolean }>`
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: #757575;
+  cursor: help;
+  z-index: 8;
+
+  .hint {
+    display: ${({ $open }) => ($open ? 'block' : 'none')};
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 6px);
+    z-index: 9;
+    width: max-content;
+    max-width: 280px;
+    padding: 8px 10px;
+    background: #1f2049;
+    color: #fff;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  }
+
+  .hint a {
+    color: #c5ccff;
+  }
+
+  @media (hover: hover) {
+    &:hover .hint {
+      display: block;
+    }
+  }
+`
+
+export const FieldHelpTip = ({
+  label,
+  children,
+}: {
+  label: string
+  children: ReactNode
+}): ReactElement<any> => {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    const close = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [open])
+
+  return (
+    <HelpTip
+      ref={ref}
+      type="button"
+      $open={open}
+      aria-expanded={open}
+      aria-label={`About ${label}`}
+      onClick={() => setOpen((current) => !current)}
+    >
+      <Icon name="info" alt="" size="1rem" />
+      <span className="hint">{children}</span>
+    </HelpTip>
+  )
 }
 
 /**
@@ -61,20 +156,52 @@ interface AnyHack {
 const FormFieldClassContext = React.createContext<string>('')
 
 /**
+ * Whether the surrounding form shows each field as a label and value on one line.
+ */
+export const useIsRowLayout = (): boolean =>
+  useContext(FormFieldClassContext).includes('admin-rows')
+
+const useSelectStyles = (): typeof selectMenuStyles => {
+  const fieldContext = useContext(FormFieldClassContext)
+  if (fieldContext.includes('admin-rows')) {
+    return selectRowStyles
+  }
+  return fieldContext.includes('admin-fields')
+    ? selectMenuStylesWhite
+    : selectMenuStyles
+}
+
+/**
  * To style all fields inside of a Formik form, wrap all fields with this component.
  *
  * @param isHorizontal Use the Bulma horizontal layout for form fields.
+ * @param admin Use the club admin look, with help text shown in a tooltip.
+ * @param rows Show each admin field as a label and value on one line.
  */
 export const FormStyle = ({
   children,
   isHorizontal,
-}: React.PropsWithChildren<{ isHorizontal?: boolean }>): ReactElement<any> => {
-  if (!isHorizontal) {
+  admin,
+  rows,
+}: React.PropsWithChildren<{
+  isHorizontal?: boolean
+  admin?: boolean
+  rows?: boolean
+}>): ReactElement<any> => {
+  const value = [
+    isHorizontal ? 'is-horizontal' : '',
+    admin ? 'admin-fields' : '',
+    admin && rows ? 'admin-rows' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  if (!value) {
     return <>{children}</>
   }
 
   return (
-    <FormFieldClassContext.Provider value="is-horizontal">
+    <FormFieldClassContext.Provider value={value}>
       {children}
     </FormFieldClassContext.Provider>
   )
@@ -88,10 +215,12 @@ type FieldWrapperProps = BasicFormField & { isError?: boolean }
  * to specify the input itself.
  */
 function useFieldWrapper<T extends FieldWrapperProps>(
-  Element: React.ComponentType<Omit<T, 'label' | 'noLabel' | 'helpText'>>,
+  Element: React.ComponentType<
+    Omit<T, 'label' | 'noLabel' | 'helpText' | 'stacked'>
+  >,
 ): (props: T) => ReactElement<any> {
   return (props: any) => {
-    const { label, noLabel, helpText, ...other } = props
+    const { label, noLabel, helpText, stacked, ...other } = props
     const { errors, status, submitCount } = useFormikContext<any>()
     const actualLabel = label ?? titleize(props.name)
     // Prefer server/status errors; after submit, also show Formik validate errors.
@@ -100,27 +229,40 @@ function useFieldWrapper<T extends FieldWrapperProps>(
       (submitCount > 0 ? errors?.[props.name] : undefined)
     const fieldContext = useContext(FormFieldClassContext)
     const isHorizontal = fieldContext.includes('is-horizontal')
+    const adminFields = fieldContext.includes('admin-fields')
+    const isRow = fieldContext.includes('admin-rows') && !stacked && !noLabel
 
     const fieldLabel = (
       <label className="label" htmlFor={other.id}>
-        {actualLabel}
-        {props.required && <span style={{ color: 'red' }}>*</span>}
+        <span>
+          {actualLabel}
+          {props.required && <span style={{ color: 'red' }}>*</span>}
+        </span>
+        {adminFields && helpText ? (
+          <FieldHelpTip label={actualLabel}>{helpText}</FieldHelpTip>
+        ) : null}
       </label>
     )
 
+    const showHelp = Boolean(errorMessage) || (!adminFields && helpText)
     const fieldBody = (
       <>
         <div className="control">
           <Element {...other} isError={!!errorMessage} />
         </div>
-        <p className={`help ${errorMessage ? 'is-danger' : ''}`}>
-          {errorMessage || helpText}
-        </p>
+        {showHelp && (errorMessage || helpText) ? (
+          <p className={`help ${errorMessage ? 'is-danger' : ''}`}>
+            {errorMessage || helpText}
+          </p>
+        ) : null}
       </>
     )
 
     return (
-      <div className={`field ${fieldContext}`} data-field-name={props.name}>
+      <div
+        className={`field ${fieldContext}${isRow ? ' is-row' : ''}`}
+        data-field-name={props.name}
+      >
         {noLabel ||
           (isHorizontal ? (
             <div className="field-label">{fieldLabel}</div>
@@ -206,6 +348,10 @@ export const RichTextEditor = ({
           placeholder={placeholder}
           onEditorStateChange={(state): void => {
             setEditorState(state)
+            // moving the cursor also ends up here, and isn't an edit
+            if (state.getCurrentContent() === editorState.getCurrentContent()) {
+              return
+            }
             const newValue = draftToHtml(
               convertToRaw(state.getCurrentContent()),
               undefined,
@@ -386,6 +532,7 @@ export const CreatableMultipleSelectField = useFieldWrapper(
       deserialize,
     } = props
     const { setFieldValue } = useFormikContext()
+    const selectStyles = useSelectStyles()
 
     const handleChange = (
       val: Array<{ label: string; value: string; _isNew?: boolean }>,
@@ -420,6 +567,10 @@ export const CreatableMultipleSelectField = useFieldWrapper(
         placeholder={placeholder}
         value={formattedValue}
         options={formatOptions(choices)}
+        menuPortalTarget={selectMenuPortalTarget}
+        menuPosition="fixed"
+        styles={selectStyles}
+        components={selectComponents}
       />
     )
   },
@@ -667,12 +818,101 @@ export const TextField = useFieldWrapper(
   },
 )
 
+const FileRow = styled.div<{ $over?: boolean }>`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: ${({ $over }) => ($over ? '#eef0fe' : 'transparent')};
+
+  .thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 6px;
+    background: #eeeef3;
+    color: #1f2049;
+    overflow: hidden;
+  }
+
+  .thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .about {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.35;
+  }
+
+  .name {
+    color: #1f2049;
+    font-weight: 500;
+  }
+
+  .detail {
+    color: #5a5a6b;
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+
+  .actions {
+    display: flex;
+    flex: none;
+    gap: 12px;
+  }
+
+  .action {
+    position: relative;
+    padding: 6px 0;
+    border: 0;
+    background: none;
+    color: #3b46d8;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .action:hover {
+    color: #1f2049;
+  }
+
+  .action.is-disabled {
+    color: #757575;
+    cursor: not-allowed;
+  }
+
+  .action:focus-within {
+    border-radius: 4px;
+    outline: 2px solid #4954f4;
+    outline-offset: 2px;
+  }
+
+  .action input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: inherit;
+  }
+`
+
 /**
  * A field that allows the user to upload a file.
  * If an image is uploaded, the image will be shown as a preview.
  *
  * @param isImage Whether or not this file upload field is intended to accept images.
  * @param canDelete Whether or not images can be deleted instead of just replaced.
+ * @param fileRow Show the file on a single line with this title, note, and optional download link.
  */
 export const FileField = useFieldWrapper(
   ({
@@ -684,11 +924,14 @@ export const FileField = useFieldWrapper(
     canDelete = false,
     disabled = false,
     accept,
+    required,
+    fileRow,
   }: BasicFormField & AnyHack): ReactElement<any> => {
     const { setFieldValue } = useFormikContext()
 
     const [imageUrl, setImageUrl] = useState<string | null>(null)
     const [newlyUploaded, setNewlyUploaded] = useState<boolean>(false)
+    const [dragOver, setDragOver] = useState(false)
 
     useEffect(() => {
       if (value === null) {
@@ -711,6 +954,85 @@ export const FileField = useFieldWrapper(
       }
     }, [value])
 
+    if (fileRow) {
+      const pickedName = value instanceof File ? value.name : null
+      const hasFile = Boolean(imageUrl)
+      return (
+        <FileRow
+          $over={dragOver}
+          onDragOver={(e) => {
+            e.preventDefault()
+            if (!disabled) {
+              setDragOver(true)
+            }
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setDragOver(false)
+            const file = e.dataTransfer.files?.[0]
+            if (!disabled && file) {
+              setFieldValue(name, file)
+            }
+          }}
+        >
+          <span className="thumb">
+            {isImage && imageUrl ? (
+              <img alt="" src={imageUrl} />
+            ) : (
+              <Icon name={isImage ? 'image' : 'file'} alt="" size="1.15rem" />
+            )}
+          </span>
+          <div className="about">
+            <div className="name">
+              {fileRow.title}
+              {required && <span style={{ color: 'red' }}>*</span>}
+            </div>
+            <div className="detail">
+              {pickedName ? (
+                `${pickedName} (save to upload)`
+              ) : fileRow.url ? (
+                <a href={fileRow.url} target="_blank" rel="noreferrer">
+                  Download current file
+                </a>
+              ) : (
+                fileRow.note
+              )}
+            </div>
+          </div>
+          <div className="actions">
+            {hasFile && (canDelete || isImage) && !disabled && (
+              <button
+                type="button"
+                className="action"
+                aria-label={`Remove ${fileRow.title}`}
+                onClick={() => setFieldValue(name, null)}
+              >
+                Remove
+              </button>
+            )}
+            <label className={`action${disabled ? ' is-disabled' : ''}`}>
+              {hasFile || fileRow.url ? 'Replace' : 'Upload'}
+              <input
+                type="file"
+                name={name}
+                accept={accept}
+                disabled={disabled}
+                aria-label={`Upload ${fileRow.title}`}
+                onBlur={onBlur}
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) {
+                    setFieldValue(name, file)
+                  }
+                }}
+              />
+            </label>
+          </div>
+        </FileRow>
+      )
+    }
+
     return (
       <>
         {imageUrl &&
@@ -719,7 +1041,23 @@ export const FileField = useFieldWrapper(
               <Icon name="file" alt="file" /> {imageUrl.substr(5)}
             </div>
           ) : (
-            <img style={{ maxWidth: 300 }} src={imageUrl} />
+            <div
+              style={{
+                border: '1px solid #dbdbdb',
+                borderRadius: 6,
+                display: 'inline-block',
+                lineHeight: 0,
+                marginBottom: '0.75rem',
+                maxWidth: 300,
+                overflow: 'hidden',
+              }}
+            >
+              <img
+                alt=""
+                src={imageUrl}
+                style={{ display: 'block', maxWidth: '100%' }}
+              />
+            </div>
           ))}
         <div className="file">
           <label
@@ -734,6 +1072,17 @@ export const FileField = useFieldWrapper(
               name={name}
               accept={accept}
               disabled={disabled}
+              onDragOver={(e) => {
+                if (!disabled) {
+                  e.preventDefault()
+                }
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                if (!disabled && e.dataTransfer.files?.[0]) {
+                  setFieldValue(name, e.dataTransfer.files[0])
+                }
+              }}
               onChange={(e) => {
                 if (e.target.files) {
                   setFieldValue(name, e.target.files[0])
@@ -779,9 +1128,12 @@ export const FileField = useFieldWrapper(
 export const FormikAddressField = useFieldWrapper(
   (props: BasicFormField & AnyHack): ReactElement<any> => {
     const { setFieldValue } = useFormikContext()
+    const asRow = useIsRowLayout()
     return (
       <AddressField
         addressValue={props.value}
+        placeholder={props.placeholder}
+        asRow={asRow}
         changeAddress={(val) => setFieldValue(props.name, val)}
       />
     )
@@ -831,6 +1183,10 @@ export const SelectField = useFieldWrapper(
       { [key: string]: string | number } | string
     >): ReactElement<any> => {
     const { setFieldValue } = useFormikContext()
+    const defaultStyles = useSelectStyles()
+    const selectStyles = useIsRowLayout()
+      ? selectRowPickerStyles
+      : defaultStyles
 
     /**
      * Convert from react-select format to the final value that is being set.
@@ -897,7 +1253,10 @@ export const SelectField = useFieldWrapper(
           }
         }}
         onBlur={onBlur}
-        styles={{ container: (style) => ({ ...style, width: '100%' }) }}
+        menuPortalTarget={selectMenuPortalTarget}
+        menuPosition="fixed"
+        styles={selectStyles}
+        components={selectComponents}
       />
     )
   },
@@ -915,11 +1274,19 @@ export const CheckboxField = (
     status?.[props.name] ?? (submitCount > 0 ? errors?.[props.name] : undefined)
   const fieldContext = useContext(FormFieldClassContext)
   const isHorizontal = fieldContext.includes('is-horizontal')
+  const adminFields = fieldContext.includes('admin-fields')
 
   const innerBody = (
     <>
       <div className="control">
-        <label className="checkbox">
+        <label
+          className="checkbox"
+          style={
+            adminFields
+              ? { display: 'inline-flex', alignItems: 'center', gap: 6 }
+              : undefined
+          }
+        >
           <input
             type="checkbox"
             checked={value}
@@ -929,9 +1296,14 @@ export const CheckboxField = (
             }}
           />{' '}
           {label}
+          {adminFields && helpText ? (
+            <FieldHelpTip label={String(label ?? props.name)}>
+              {helpText}
+            </FieldHelpTip>
+          ) : null}
         </label>
       </div>
-      {helpText && <p className="help">{helpText}</p>}
+      {!adminFields && helpText && <p className="help">{helpText}</p>}
       {errorMessage && <p className="help is-danger">{errorMessage}</p>}
     </>
   )
