@@ -12,10 +12,11 @@ import {
 } from '../common/selectStyles'
 import {
   ADMIN_ACCENT,
+  ADMIN_BORDER,
   ADMIN_CANVAS,
   ADMIN_FONT,
+  ADMIN_INPUT_BORDER,
   ADMIN_NAVY,
-  ADMIN_PAD_FIELD,
   ADMIN_RADIUS,
 } from './adminTheme'
 
@@ -84,19 +85,26 @@ const Main = styled.div`
   min-width: 0;
 `
 
-const Canvas = styled.div<{ $plain?: boolean }>`
-  background: ${({ $plain }) => ($plain ? 'transparent' : ADMIN_CANVAS)};
-  border-radius: 10px;
-  padding: ${({ $plain }) => ($plain ? 0 : '22px 22px 32px')};
+const Canvas = styled.div`
   font-size: ${ADMIN_FONT};
+  color: ${ADMIN_NAVY};
 
-  ${mediaMaxWidth(MD)} {
-    padding: ${({ $plain }) => ($plain ? 0 : '16px')};
+  .box,
+  .file-cta,
+  .title,
+  strong {
+    color: inherit;
+  }
+
+  .box {
+    border: 1px solid ${ADMIN_BORDER};
+    border-radius: 10px;
+    box-shadow: none;
   }
 
   .card {
     box-shadow: none !important;
-    border: none !important;
+    border: 1px solid ${ADMIN_BORDER} !important;
     border-radius: 10px !important;
     background: white;
   }
@@ -117,22 +125,44 @@ const Canvas = styled.div<{ $plain?: boolean }>`
   }
 
   .card-header-title {
-    font-size: 1.125rem;
+    font-size: 1rem;
     font-weight: 600;
     line-height: 1.3;
-    padding: 1.25rem 1.5rem 0.35rem;
+    padding: 20px 18px 6px;
     align-items: center;
+  }
+
+  /* line up a header button with the title, which has more space above it */
+  .card-header > :not(.card-header-title) {
+    margin-top: 14px;
   }
 
   .card-content {
     display: flex;
     flex-direction: column;
-    gap: ${ADMIN_PAD_FIELD};
-    padding: 0.75rem 1.5rem 1.5rem;
+    gap: 12px;
+    padding: 4px 18px 16px;
+    font-size: ${ADMIN_FONT};
+  }
+
+  /* one color for all body text; placeholders, links and errors keep theirs */
+  .card-content,
+  .control,
+  .checkbox {
+    color: ${ADMIN_NAVY};
+  }
+
+  .control {
+    font-size: ${ADMIN_FONT};
   }
 
   .card-content > * {
     min-width: 0;
+  }
+
+  .card-content p:not(.help):not(.title) {
+    font-size: ${ADMIN_FONT};
+    line-height: 1.5;
   }
 
   .card-content > p {
@@ -145,7 +175,7 @@ const Canvas = styled.div<{ $plain?: boolean }>`
   }
 
   .card-content form .field:not(:last-child) {
-    margin-bottom: 16px;
+    margin-bottom: 12px;
   }
 
   #student-questions .card-content {
@@ -165,13 +195,9 @@ const Canvas = styled.div<{ $plain?: boolean }>`
   }
 
   .textarea {
-    padding: 12px 14px;
+    height: auto;
+    padding: 6px 10px;
     min-height: 6.5rem;
-  }
-
-  .rdw-editor-main {
-    padding: 12px 14px !important;
-    min-height: 8rem;
   }
 
   .checkbox,
@@ -206,13 +232,13 @@ const Canvas = styled.div<{ $plain?: boolean }>`
     width: 100%;
     min-height: 38px;
     padding: 8px 32px 8px 10px;
-    background-color: ${ADMIN_CANVAS};
+    background-color: white;
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23757575' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
     background-repeat: no-repeat;
     background-position: right 10px center;
     background-size: 12px;
-    border: 1px solid #d8d8d8;
-    border-radius: 10px;
+    border: 1px solid ${ADMIN_INPUT_BORDER};
+    border-radius: ${ADMIN_RADIUS};
     box-shadow: none;
     color: ${ADMIN_NAVY};
     font-size: ${ADMIN_FONT};
@@ -238,33 +264,87 @@ const Canvas = styled.div<{ $plain?: boolean }>`
   input[type='url'],
   input[type='number'],
   input[type='date'] {
-    background: ${ADMIN_CANVAS};
-    border-color: #d8d8d8;
-    border-radius: 10px;
+    background: white;
+    border-color: ${ADMIN_INPUT_BORDER};
+    border-radius: ${ADMIN_RADIUS};
     box-shadow: none;
     color: ${ADMIN_NAVY};
     font-size: ${ADMIN_FONT};
   }
 
-  .rdw-editor-wrapper {
-    background: ${ADMIN_CANVAS};
-    border: 1px solid #d8d8d8;
-    border-radius: 10px;
-    overflow: hidden;
+  .input::placeholder {
+    color: #6b6b7b;
   }
 
-  .rdw-editor-toolbar {
-    background: ${ADMIN_CANVAS};
-    border-bottom: 1px solid #d8d8d8;
+  .input:focus {
+    border-color: ${ADMIN_ACCENT};
+  }
+
+  .input.is-danger {
+    border-color: #c0262d;
+  }
+
+  .rdw-editor-wrapper {
+    border: 1px solid ${ADMIN_INPUT_BORDER};
+    border-radius: 6px;
+    background: white;
+    overflow: visible;
+  }
+
+  .rdw-editor-wrapper:focus-within {
+    border-color: ${ADMIN_ACCENT};
   }
 
   .rdw-editor-main {
-    background: ${ADMIN_CANVAS} !important;
+    min-height: 5rem;
+    padding: 4px 10px !important;
+    border-radius: 0 0 6px 6px;
+    background: white !important;
     border: none !important;
+    color: ${ADMIN_NAVY};
+  }
+
+  .rdw-editor-toolbar {
+    gap: 2px 6px;
+    margin: 0;
+    padding: 4px 6px;
+    border: 0;
+    border-bottom: 1px solid ${ADMIN_BORDER};
+    border-radius: 6px 6px 0 0;
+    background: white;
+  }
+
+  .rdw-editor-toolbar > div {
+    flex-wrap: nowrap;
+    margin: 0;
+  }
+
+  .rdw-option-wrapper {
+    min-width: 26px;
+    height: 26px;
+    margin: 0;
+    padding: 4px;
+    border: 0;
+    border-radius: 4px;
+  }
+
+  .rdw-option-wrapper:hover {
+    background: #eeeef3;
+    box-shadow: none;
+  }
+
+  .rdw-option-active {
+    background: #e3e5fd;
+    box-shadow: none;
+  }
+
+  .rdw-dropdown-wrapper {
+    height: 26px;
+    margin: 0;
   }
 
   .field:not(:last-child) {
-    margin-bottom: ${ADMIN_PAD_FIELD};
+    margin-bottom: 12px;
   }
 
   .button {
@@ -286,7 +366,11 @@ const Canvas = styled.div<{ $plain?: boolean }>`
   }
 
   .help {
-    color: #42424f;
+    color: ${ADMIN_NAVY};
+  }
+
+  .help.is-danger {
+    color: #b3202a;
   }
 `
 
@@ -335,8 +419,6 @@ type Props = {
   extraItems?: AdminNavItem[]
   active: string
   onNavigate: (name: string) => void
-  // leave out the gray background, for tabs with outlined cards
-  plain?: boolean
   children: ReactNode
 }
 
@@ -349,7 +431,6 @@ export default function ClubAdminShell({
   extraItems = [],
   active,
   onNavigate,
-  plain,
   children,
 }: Props): ReactElement<any> {
   const options = [...items, ...extraItems].map((item) => ({
@@ -399,7 +480,7 @@ export default function ClubAdminShell({
             }}
           />
         </MobileNav>
-        <Canvas $plain={plain}>{children}</Canvas>
+        <Canvas>{children}</Canvas>
       </Main>
     </Body>
   )

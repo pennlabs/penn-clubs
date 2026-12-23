@@ -47,6 +47,7 @@ module.exports = {
   async redirects() {
     return [
       { source: '/reports', destination: '/admin/reports', permanent: true },
+      { source: '/rank', destination: '/faq', permanent: true },
     ]
   },
   publicRuntimeConfig: {

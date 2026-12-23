@@ -33,9 +33,9 @@ type SelectLook = {
 }
 
 const makeSelectStyles = ({
-  background = '#f3f3f3',
+  background = '#fff',
   minHeight = 38,
-  radius = 10,
+  radius = 6,
   fontSize = '0.875rem',
 }: SelectLook = {}) => ({
   container: (style) => ({ ...style, width: '100%' }),
@@ -44,7 +44,7 @@ const makeSelectStyles = ({
     minHeight,
     height: minHeight,
     borderRadius: radius,
-    borderColor: state.isFocused ? '#4954f4' : '#d8d8d8',
+    borderColor: state.isFocused ? '#4954f4' : '#cfcfd8',
     boxShadow: 'none',
     backgroundColor: background,
     fontSize,
@@ -121,8 +121,6 @@ export const selectRowStyles = {
   control: (style, state) => ({
     ...selectMenuStylesWhite.control(style, state),
     height: 'auto',
-    borderRadius: 6,
-    borderColor: state.isFocused ? '#4954f4' : '#cfcfd8',
     '&:hover': { borderColor: state.isFocused ? '#4954f4' : '#a9a9b8' },
   }),
   valueContainer: (style) => ({

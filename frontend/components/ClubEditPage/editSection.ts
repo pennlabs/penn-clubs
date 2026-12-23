@@ -1,11 +1,13 @@
 import { CSSProperties } from 'react'
 
+import { ADMIN_BORDER } from './adminTheme'
+
 export const EDIT_SECTION_ATTR = 'data-edit-section'
 
 export const editSectionCardStyle: CSSProperties = {
   marginBottom: 16,
   boxShadow: 'none',
-  border: 'none',
+  border: `1px solid ${ADMIN_BORDER}`,
   borderRadius: 10,
   scrollMarginTop: '7.5rem',
 }

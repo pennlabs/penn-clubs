@@ -83,7 +83,7 @@ import {
   useIsRowLayout,
 } from '../FormComponents'
 import { doFormikInitialValueFixes } from '../ModelForm'
-import { ADMIN_ACCENT, ADMIN_NAVY } from './adminTheme'
+import { ADMIN_NAVY } from './adminTheme'
 import AdvisorCard from './AdvisorCard'
 import { PageHeading, PageTitle, ViewLink } from './ClubAdminShell'
 import {
@@ -356,80 +356,10 @@ const AdminGrid = styled.div`
 const EditPage = styled.div`
   && .card {
     margin-bottom: 16px !important;
-    border: 1px solid #e2e2e9 !important;
-  }
-
-  && .card-header-title {
-    padding: 20px 18px 6px;
-    font-size: 1rem;
-  }
-
-  && .card-content {
-    gap: 12px;
-    padding: 4px 18px 16px;
-    font-size: 0.875rem;
-  }
-
-  /* line up a header button with the title, which has more space above it */
-  && .card-header > :not(.card-header-title) {
-    margin-top: 14px;
-  }
-
-  /* one color for all body text; placeholders, links and errors keep theirs */
-  && .card-content,
-  && .label,
-  && .field.is-row > .label,
-  && .checkbox,
-  && .input,
-  && .textarea,
-  && .control,
-  && .card-content p:not(.help),
-  && .rdw-editor-main,
-  && .card-content .name,
-  && .card-content .detail {
-    color: ${ADMIN_NAVY};
-  }
-
-  && .control {
-    font-size: 0.875rem;
-  }
-
-  && .card-content p:not(.help) {
-    font-size: 0.875rem;
-    line-height: 1.5;
   }
 
   && .field:not(:last-child) {
     margin-bottom: 12px;
-  }
-
-  && .input,
-  && .textarea {
-    height: 38px;
-    padding: 6px 10px;
-    border-color: #cfcfd8;
-    border-radius: 6px;
-    background: white;
-  }
-
-  && .textarea {
-    height: auto;
-  }
-
-  && .input::placeholder {
-    color: #6b6b7b;
-  }
-
-  && .input:focus {
-    border-color: ${ADMIN_ACCENT};
-  }
-
-  && .input.is-danger {
-    border-color: #c0262d;
-  }
-
-  && .help.is-danger {
-    color: #b3202a;
   }
 
   /* one line per field */
@@ -469,63 +399,6 @@ const EditPage = styled.div`
     && .field.is-row > .help {
       grid-column: 1;
     }
-  }
-
-  && .rdw-editor-wrapper {
-    border-color: #cfcfd8;
-    border-radius: 6px;
-    background: white;
-    overflow: visible;
-  }
-
-  && .rdw-editor-wrapper:focus-within {
-    border-color: ${ADMIN_ACCENT};
-  }
-
-  && .rdw-editor-main {
-    min-height: 5rem;
-    padding: 4px 10px !important;
-    border-radius: 0 0 6px 6px;
-    background: white !important;
-  }
-
-  && .rdw-editor-toolbar {
-    gap: 2px 6px;
-    margin: 0;
-    padding: 4px 6px;
-    border: 0;
-    border-bottom: 1px solid #e2e2e9;
-    border-radius: 6px 6px 0 0;
-    background: white;
-  }
-
-  && .rdw-editor-toolbar > div {
-    flex-wrap: nowrap;
-    margin: 0;
-  }
-
-  && .rdw-option-wrapper {
-    min-width: 26px;
-    height: 26px;
-    margin: 0;
-    padding: 4px;
-    border: 0;
-    border-radius: 4px;
-  }
-
-  && .rdw-option-wrapper:hover {
-    background: #eeeef3;
-    box-shadow: none;
-  }
-
-  && .rdw-option-active {
-    background: #e3e5fd;
-    box-shadow: none;
-  }
-
-  && .rdw-dropdown-wrapper {
-    height: 26px;
-    margin: 0;
   }
 `
 

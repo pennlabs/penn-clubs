@@ -1,5 +1,7 @@
 export const ADMIN_NAVY = '#1f2049'
 export const ADMIN_CANVAS = '#f3f3f3'
+export const ADMIN_BORDER = '#e2e2e9'
+export const ADMIN_INPUT_BORDER = '#cfcfd8'
 export const ADMIN_ACCENT = '#4954f4'
 export const ADMIN_RADIUS = '6px'
 export const ADMIN_PAD_FIELD = '1.5rem'

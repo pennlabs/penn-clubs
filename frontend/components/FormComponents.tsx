@@ -859,7 +859,7 @@ const FileRow = styled.div<{ $over?: boolean }>`
   }
 
   .detail {
-    color: #5a5a6b;
+    color: #1f2049;
     font-size: 0.8125rem;
     overflow-wrap: anywhere;
   }
