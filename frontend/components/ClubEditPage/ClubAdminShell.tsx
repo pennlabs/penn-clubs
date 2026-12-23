@@ -2,9 +2,22 @@ import { ReactElement, ReactNode } from 'react'
 import Select from 'react-select'
 import styled from 'styled-components'
 
+import { GREEN } from '../../constants/colors'
 import { MD, mediaMaxWidth, NAV_HEIGHT } from '../../constants/measurements'
 import { Icon } from '../common'
-import { ADMIN_CANVAS, ADMIN_NAVY } from './adminTheme'
+import {
+  selectComponents,
+  selectMenuPortalTarget,
+  selectMenuStyles,
+} from '../common/selectStyles'
+import {
+  ADMIN_ACCENT,
+  ADMIN_CANVAS,
+  ADMIN_FONT,
+  ADMIN_NAVY,
+  ADMIN_PAD_FIELD,
+  ADMIN_RADIUS,
+} from './adminTheme'
 
 export type AdminNavItem = {
   name: string
@@ -71,6 +84,212 @@ const Main = styled.div`
   min-width: 0;
 `
 
+const Canvas = styled.div<{ $plain?: boolean }>`
+  background: ${({ $plain }) => ($plain ? 'transparent' : ADMIN_CANVAS)};
+  border-radius: 10px;
+  padding: ${({ $plain }) => ($plain ? 0 : '22px 22px 32px')};
+  font-size: ${ADMIN_FONT};
+
+  ${mediaMaxWidth(MD)} {
+    padding: ${({ $plain }) => ($plain ? 0 : '16px')};
+  }
+
+  .card {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 10px !important;
+    background: white;
+  }
+
+  .card:last-child {
+    margin-bottom: 0 !important;
+  }
+
+  .card-header,
+  .card-header-title {
+    box-shadow: none !important;
+    border-bottom: none !important;
+    color: ${ADMIN_NAVY};
+  }
+
+  .card-header {
+    align-items: center;
+  }
+
+  .card-header-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    padding: 1.25rem 1.5rem 0.35rem;
+    align-items: center;
+  }
+
+  .card-content {
+    display: flex;
+    flex-direction: column;
+    gap: ${ADMIN_PAD_FIELD};
+    padding: 0.75rem 1.5rem 1.5rem;
+  }
+
+  .card-content > * {
+    min-width: 0;
+  }
+
+  .card-content > p {
+    margin: 0;
+  }
+
+  .card-content > .field,
+  .card-content > .field:not(:last-child) {
+    margin-bottom: 0 !important;
+  }
+
+  .card-content form .field:not(:last-child) {
+    margin-bottom: 16px;
+  }
+
+  #student-questions .card-content {
+    gap: 0.75rem;
+  }
+
+  #student-questions .card-content > div {
+    margin-bottom: 0;
+  }
+
+  #student-questions .card-content form .field:not(:last-child) {
+    margin-bottom: 8px;
+  }
+
+  .card-content form .buttons {
+    margin: 0;
+  }
+
+  .textarea {
+    padding: 12px 14px;
+    min-height: 6.5rem;
+  }
+
+  .rdw-editor-main {
+    padding: 12px 14px !important;
+    min-height: 8rem;
+  }
+
+  .checkbox,
+  label.checkbox {
+    align-items: center;
+    display: inline-flex !important;
+    gap: 8px;
+  }
+
+  .checkbox input[type='checkbox'] {
+    margin: 0;
+  }
+
+  [data-icon] svg {
+    width: 16px !important;
+    height: 16px !important;
+  }
+
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: ${ADMIN_NAVY};
+    font-weight: 400;
+    font-size: ${ADMIN_FONT};
+    line-height: 1.2;
+  }
+
+  select:not([multiple]):not(.table-footer-select) {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 32px 8px 10px;
+    background-color: ${ADMIN_CANVAS};
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23757575' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 12px;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+    box-shadow: none;
+    color: ${ADMIN_NAVY};
+    font-size: ${ADMIN_FONT};
+  }
+
+  .select {
+    width: 100%;
+  }
+
+  .select select {
+    width: 100%;
+  }
+
+  .select:not(.is-multiple):not(.is-loading)::after {
+    display: none !important;
+  }
+
+  .input,
+  .textarea,
+  .react-datepicker-wrapper .input,
+  input[type='text'],
+  input[type='email'],
+  input[type='url'],
+  input[type='number'],
+  input[type='date'] {
+    background: ${ADMIN_CANVAS};
+    border-color: #d8d8d8;
+    border-radius: 10px;
+    box-shadow: none;
+    color: ${ADMIN_NAVY};
+    font-size: ${ADMIN_FONT};
+  }
+
+  .rdw-editor-wrapper {
+    background: ${ADMIN_CANVAS};
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .rdw-editor-toolbar {
+    background: ${ADMIN_CANVAS};
+    border-bottom: 1px solid #d8d8d8;
+  }
+
+  .rdw-editor-main {
+    background: ${ADMIN_CANVAS} !important;
+    border: none !important;
+  }
+
+  .field:not(:last-child) {
+    margin-bottom: ${ADMIN_PAD_FIELD};
+  }
+
+  .button {
+    border-radius: ${ADMIN_RADIUS};
+    font-size: ${ADMIN_FONT};
+  }
+
+  .button.is-primary,
+  .button.is-link:not(.is-light) {
+    background-color: ${ADMIN_ACCENT};
+    border-color: transparent;
+    color: #fff;
+  }
+
+  .button.is-primary:hover,
+  .button.is-link:not(.is-light):hover {
+    background-color: #3b45d4;
+    color: #fff;
+  }
+
+  .help {
+    color: #42424f;
+  }
+`
+
 const MobileNav = styled.div`
   display: none;
   padding: 0 0 16px;
@@ -82,11 +301,42 @@ const MobileNav = styled.div`
   }
 `
 
+export const PageHeading = styled.div`
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 16px;
+`
+
+export const PageTitle = styled.h1`
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  color: ${ADMIN_NAVY};
+`
+
+export const ViewLink = styled.a`
+  color: ${GREEN};
+  font-weight: 600;
+  font-size: 20px;
+  text-decoration: underline;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  &:hover {
+    color: ${GREEN};
+  }
+`
+
 type Props = {
   items: AdminNavItem[]
   extraItems?: AdminNavItem[]
   active: string
   onNavigate: (name: string) => void
+  // leave out the gray background, for tabs with outlined cards
+  plain?: boolean
   children: ReactNode
 }
 
@@ -99,6 +349,7 @@ export default function ClubAdminShell({
   extraItems = [],
   active,
   onNavigate,
+  plain,
   children,
 }: Props): ReactElement<any> {
   const options = [...items, ...extraItems].map((item) => ({
@@ -134,6 +385,10 @@ export default function ClubAdminShell({
         <MobileNav>
           <Select
             aria-label="Club admin section"
+            styles={selectMenuStyles}
+            components={selectComponents}
+            menuPortalTarget={selectMenuPortalTarget}
+            menuPosition="fixed"
             isSearchable={false}
             options={options}
             value={options.find((item) => item.value === active) ?? null}
@@ -144,7 +399,7 @@ export default function ClubAdminShell({
             }}
           />
         </MobileNav>
-        {children}
+        <Canvas $plain={plain}>{children}</Canvas>
       </Main>
     </Body>
   )

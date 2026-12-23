@@ -5,6 +5,12 @@ import CreatableSelect from 'react-select/creatable'
 import usePlacesAutocomplete from 'use-places-autocomplete'
 
 import { BORDER, CLUBS_GREY, FOCUS_GRAY } from '../../constants/colors'
+import {
+  selectComponents,
+  selectMenuPortalTarget,
+  selectMenuStyles,
+  selectRowStyles,
+} from '../common/selectStyles'
 
 const styles = {
   control: ({ background, ...base }) => {
@@ -27,11 +33,15 @@ const styles = {
 type AddressProps = {
   addressValue: string
   changeAddress: (state: string) => void
+  placeholder?: string
+  asRow?: boolean
 }
 
 const AddressTypeaheadField = ({
   changeAddress,
   addressValue,
+  placeholder = '',
+  asRow,
 }: AddressProps): ReactElement<any> => {
   const {
     suggestions: { data },
@@ -62,7 +72,7 @@ const AddressTypeaheadField = ({
   }
 
   const components = {
-    IndicatorSeparator: () => null,
+    ...selectComponents,
     DropdownIndicator: () => null,
   }
 
@@ -70,12 +80,26 @@ const AddressTypeaheadField = ({
     <CreatableSelect
       isClearable
       components={components}
-      styles={styles}
+      menuPortalTarget={selectMenuPortalTarget}
+      menuPosition="fixed"
+      styles={
+        asRow
+          ? selectRowStyles
+          : {
+              ...selectMenuStyles,
+              ...styles,
+              control: (base, state) => ({
+                ...selectMenuStyles.control(base, state),
+                border: `1px solid #d8d8d8`,
+                boxShadow: 'none',
+              }),
+            }
+      }
       inputValue={searchInput}
       onInputChange={handleSearchChange}
       value={addressValue ? { label: addressValue, value: addressValue } : null}
       onChange={handleValueChange}
-      placeholder=""
+      placeholder={placeholder}
       allowCreateWhileLoading={false}
       createOptionPosition="first"
       formatCreateLabel={(inputValue) => inputValue}
@@ -91,6 +115,8 @@ const LIBRARIES: Libraries = ['places']
 const AddressField = ({
   changeAddress,
   addressValue,
+  placeholder,
+  asRow,
 }: AddressProps): ReactElement<any> => {
   const apiKey: string = process.env.NEXT_PUBLIC_GOOGLE_API_KEY ?? ''
 
@@ -98,7 +124,8 @@ const AddressField = ({
     return (
       <input
         className="input"
-        value={addressValue}
+        value={addressValue ?? ''}
+        placeholder={placeholder}
         onChange={(e) => changeAddress(e.target.value)}
       />
     )
@@ -109,6 +136,8 @@ const AddressField = ({
       <AddressTypeaheadField
         changeAddress={changeAddress}
         addressValue={addressValue}
+        placeholder={placeholder}
+        asRow={asRow}
       />
     </LoadScript>
   )

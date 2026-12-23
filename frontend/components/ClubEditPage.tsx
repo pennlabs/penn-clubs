@@ -49,7 +49,6 @@ import {
   SITE_NAME,
 } from '../utils/branding'
 import AdminNoteCard from './ClubEditPage/AdminNoteCard'
-import AdvisorCard from './ClubEditPage/AdvisorCard'
 import AnalyticsCard from './ClubEditPage/AnalyticsCard'
 import ApplicationsCard from './ClubEditPage/ApplicationsCard'
 import ClubEditTabView from './ClubEditPage/ClubEditTabView'
@@ -259,6 +258,7 @@ const ClubForm = ({
         label: `Edit ${OBJECT_NAME_TITLE_SINGULAR} Page`,
         content: (
           <ClubEditCard
+            variant="admin"
             isEdit={isEdit}
             eligibilities={eligibilities}
             categories={categories}
@@ -322,7 +322,6 @@ const ClubForm = ({
               />
             )}
             <MembersCard club={club} />
-            <AdvisorCard club={club} />
           </>
         ),
         disabled: !isEdit,

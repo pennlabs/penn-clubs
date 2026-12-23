@@ -1,7 +1,11 @@
 import { useRouter } from 'next/router'
 import { ReactElement, ReactNode, useEffect, useState } from 'react'
 
-import ClubAdminShell, { AdminNavItem } from './ClubAdminShell'
+import ClubAdminShell, {
+  AdminNavItem,
+  PageHeading,
+  PageTitle,
+} from './ClubAdminShell'
 
 const PRIMARY_TAB_NAMES = [
   'info',
@@ -15,6 +19,12 @@ const PRIMARY_TAB_NAMES = [
 ]
 
 const EXTRA_TAB_NAMES = ['applications', 'notes', 'organization']
+
+// these tabs have outlined cards instead of a gray background
+const PLAIN_TABS = new Set(['info'])
+
+// these tabs render their own heading
+const SELF_TITLED = new Set(['info'])
 
 const TAB_ICONS: Record<string, string> = {
   info: 'edit',
@@ -102,7 +112,13 @@ const ClubEditTabView = ({ tabs, tab, route }: Props): ReactElement<any> => {
       extraItems={extraItems}
       active={activeName}
       onNavigate={setTab}
+      plain={PLAIN_TABS.has(activeName)}
     >
+      {!SELF_TITLED.has(activeName) && (
+        <PageHeading>
+          <PageTitle>{activeTab?.label || activeName}</PageTitle>
+        </PageHeading>
+      )}
       <div key={activeName}>
         {typeof tabContent === 'function' ? tabContent() : tabContent}
       </div>

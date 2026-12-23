@@ -42,7 +42,7 @@ describe(
         .clear()
         .type('Penn Pre-Professional Juggling Organization - Edited')
         .blur()
-      cy.contains('Submit').click({ force: true })
+      cy.contains('Save').click({ force: true })
 
       // go back to club page, ensure edited title is shown
       cy.contains('View Club').scrollIntoView().click({ force: true })
@@ -57,7 +57,7 @@ describe(
         .clear()
         .type('Penn Pre-Professional Juggling Organization')
         .blur()
-      cy.contains('Submit').click()
+      cy.contains('Save').click()
 
       // go back to club page, ensure reverted title is shown
       cy.contains('View Club').scrollIntoView().click({ force: true })
