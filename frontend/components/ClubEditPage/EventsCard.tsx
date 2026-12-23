@@ -1,696 +1,701 @@
-import { Field } from 'formik'
 import moment from 'moment'
-import Link from 'next/link'
-import { ReactElement, useRef, useState } from 'react'
+import { ReactElement, useEffect, useRef, useState } from 'react'
+import { toast } from 'react-toastify'
 import styled from 'styled-components'
 
-import { LIGHT_GRAY } from '../../constants'
-import { Club, ClubEvent, ClubEventType, EventShowing } from '../../types'
-import { stripTags } from '../../utils'
-import { FAIR_NAME, OBJECT_EVENT_TYPES } from '../../utils/branding'
-import { Device, Icon, Line, Text } from '../common'
-import EventModal from '../EventPage/EventModal'
+import { MD, mediaMaxWidth } from '../../constants'
+import { Club, ClubEvent, EventShowing } from '../../types'
+import { doApiRequest, formatResponse } from '../../utils'
+import { Icon, Loading } from '../common'
 import {
-  CheckboxField,
-  DateTimeField,
-  FileField,
-  RichTextField,
-  SelectField,
-  TextField,
-} from '../FormComponents'
-import { ModelForm } from '../ModelForm'
-import Toggle from '../Settings/Toggle'
-import BaseCard from './BaseCard'
+  ADMIN_ACCENT,
+  ADMIN_BORDER,
+  ADMIN_INPUT_BORDER,
+  ADMIN_MUTED,
+  ADMIN_NAVY,
+} from './adminTheme'
+import { PageHeading, PageTitle } from './ClubAdminShell'
+import { useConfirm } from './ConfirmDialog'
+import EventEditor, {
+  duplicateEvent,
+  emptyEvent,
+  EVENT_TYPES,
+  EventValues,
+  IconButton,
+  toEventValues,
+} from './EventEditor'
+import EventsImportCard from './EventsImportCard'
 
-const EventBox = styled.div<{ type: 'ios' | 'android' }>`
+const PAGE_SIZE = 25
+
+const Page = styled.div`
+  /* leave room for the feedback button below the last event */
+  padding-bottom: 48px;
+`
+
+const Bar = styled.div`
+  position: sticky;
+  top: var(--admin-sticky-top, 0);
+  z-index: 10;
+  margin: -8px 0 0;
+  padding: 8px 0 12px;
+  background: white;
+
+  ${PageHeading} {
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  ${PageTitle} {
+    flex: 1;
+  }
+
+  /* nothing above it to scroll past here */
+  ${mediaMaxWidth(MD)} {
+    margin-top: 0;
+    padding-top: 0;
+  }
+`
+
+const Tools = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  .input {
+    flex: 1 1 180px;
+    max-width: 320px;
+  }
+`
+
+export const Tabs = styled.div`
+  display: inline-flex;
+  border: 1px solid ${ADMIN_INPUT_BORDER};
+  border-radius: 6px;
+  overflow: hidden;
+`
+
+export const Tab = styled.button<{ $active: boolean }>`
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  background: ${({ $active }) => ($active ? '#e3e5fd' : 'white')};
+  color: ${ADMIN_NAVY};
+  font-size: 0.875rem;
+  font-weight: ${({ $active }) => ($active ? 600 : 400)};
+  cursor: pointer;
+
+  & + & {
+    border-left: 1px solid ${ADMIN_INPUT_BORDER};
+  }
+
+  &:hover {
+    background: ${({ $active }) => ($active ? '#e3e5fd' : '#f5f5f8')};
+  }
+
+  /* bold text is wider, so its width is always reserved */
+  &::after {
+    content: attr(data-label);
+    display: block;
+    height: 0;
+    overflow: hidden;
+    font-weight: 600;
+    visibility: hidden;
+  }
+`
+
+/* only lines between the events, like the members table */
+const List = styled.ul`
+  border-top: 1px solid ${ADMIN_BORDER};
+`
+
+const Row = styled.li<{ $active: boolean }>`
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 12px;
+  border-bottom: 1px solid ${ADMIN_BORDER};
+  background: ${({ $active }) => ($active ? '#f0f1fe' : 'white')};
+
+  &:hover {
+    background: ${({ $active }) => ($active ? '#f0f1fe' : '#f8f8fb')};
+  }
+
+  /* sits above the stretched click area of the row */
+  ${IconButton} {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* the icons wait until the row is in use, or are lighter on touch screens */
+  &:not(:hover):not(:focus-within) ${IconButton} {
+    color: ${ADMIN_MUTED};
+
+    @media (hover: hover) {
+      opacity: 0;
+    }
+  }
+
+  /* leave room for the name on phones: tapping the row opens the editor, which
+     can also show the page and delete */
+  ${mediaMaxWidth(MD)} {
+    .is-extra {
+      display: none;
+    }
+  }
+`
+
+const RowMain = styled.button`
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: ${ADMIN_NAVY};
+  font-size: 0.875rem;
+  /* digits of equal width, so that dates and times line up */
+  font-variant-numeric: tabular-nums;
   text-align: left;
-  font-family: 'HelveticaNeue', 'Helvetica';
-  user-select: none;
-  pointer-events: none;
+  cursor: pointer;
 
-  background-color: white;
-  ${({ type }) =>
-    type === 'android'
-      ? `
-    box-shadow: 1px 1px 3px #ccc;
-    border-radius: 5px;
-    font-size: 0.9em;
-    margin: 5px;
-    margin-top: 0px;
-
-    padding: 5px;
-
-    display: flex;
-    flex-direction: row;
-    font-family: Roboto;
-    color: black;
-
-    & .img-wrapper {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex: 1;
-      float: left;
-    }
-
-    & .text {
-      flex: 1;
-      display: flex;
-      text-align: center;
-      align-items: center;
-      justify-content: space-between;
-      flex-direction: column;
-      font-size: inherit;
-      padding-left: 5px;
-      padding-right: 5px;
-    }
-
-    & .title {
-      width: 100%;
-      font-weight: bold;
-      font-size: inherit;
-      align-self: flex-start;
-      margin-bottom: 0;
-    }
-
-    & .date {
-      padding-top: 5px;
-      width: 100%;
-      align-self: flex-end;
-    }
-
-    & .desc {
-      width: 100%;
-      font-size: inherit;
-    }
-
-    & .img-wrapper img {
-      width: 100%;
-      display: block;
-      height: 100px;
-      background-color: #eee;
-    }
-  `
-      : `
-    margin: 15px;
-    box-shadow: 1px 1px 10px #ccc;
-    border-radius: 15px;
-    font-size: 1.5em;
-  
-    & .img-wrapper {
-      background-color: #eee;
-      border-radius: 15px 15px 0 0;
-      overflow: hidden;
-    }
-
-    & .img-wrapper img {
-      border: 1px solid white;
-      height: 175px;
-      display: block;
-      background-size: cover;
-      background-position: center;
-      background-repeat: no-repeat;
-      width: 100%;
-    }
-
-    & .text {
-      padding: 15px;
-      padding-top: 5px;
-    }
-
-    & .title {
-      font-size: 18px;
-      word-wrap: break-word;
-    }
-
-    & .desc, & .date {
-      color: #888;
-      font-size: 14px;
-    }
-  `}
-
-  & .desc, & .date {
-    display: block;
-    word-wrap: break-word;
+  /* the whole row opens the event */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
   }
 
-  & .date {
-    margin-top: 5px;
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible::after {
+    outline: 2px solid ${ADMIN_ACCENT};
+    outline-offset: -2px;
+  }
+
+  .day {
+    flex-shrink: 0;
+    width: 40px;
+    color: ${ADMIN_MUTED};
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    text-align: center;
+  }
+
+  .day b {
+    display: block;
+    color: ${ADMIN_NAVY};
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .text {
+    min-width: 0;
+  }
+
+  .name,
+  .detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .name {
+    font-weight: 500;
+  }
+
+  .detail {
+    margin-top: 4px;
+    color: ${ADMIN_MUTED};
+  }
+
+  ${mediaMaxWidth(MD)} {
+    gap: 12px;
   }
 `
 
-const DevicesWrapper = styled.div`
-  margin-top: 1em;
-  & .marvel-device {
-    margin: 0 auto;
-    display: block;
-  }
+const Empty = styled.div`
+  padding: 32px 16px;
+  border: 1px solid ${ADMIN_BORDER};
+  border-radius: 10px;
+  text-align: center;
 `
 
-const Devices = ({ contents }) => {
-  const [deviceType, setDeviceType] = useState('none')
+type EventDraft = {
+  id: string
+  values: EventValues
+}
 
+const draftsKey = (code: string) => `penn-clubs-event-drafts:${code}`
+
+const loadDrafts = (code: string): EventDraft[] => {
+  try {
+    const drafts = JSON.parse(localStorage.getItem(draftsKey(code)) ?? '[]')
+    return Array.isArray(drafts)
+      ? drafts.filter((draft) => Array.isArray(draft?.values?.dates))
+      : []
+  } catch {
+    return []
+  }
+}
+
+type View = 'upcoming' | 'past' | 'drafts'
+
+type Editing = {
+  // changes whenever something else is opened
+  key: string
+  values: EventValues
+  draftId?: string
+  isImported?: boolean
+}
+
+type Item = {
+  key: string
+  name: string
+  start: string | Date | null
+  detail: string
+  search: string
+  onOpen: () => void
+  actions: ReactElement<any>
+}
+
+/** The date to show in the list: the next one, or the last one if it is over. */
+const getMainDate = (event: ClubEvent): EventShowing | undefined => {
+  const dates = [...(event.showings ?? [])].sort((a, b) =>
+    moment(a.start_time).diff(b.start_time),
+  )
   return (
-    <>
-      <span className="field has-addons is-pulled-right">
-        {['None', 'iOS', 'Android'].map((type) => (
-          <p key={type} className="control">
-            <button
-              onClick={() => setDeviceType(type.toLowerCase())}
-              className={`button ${
-                deviceType === type.toLowerCase() ? 'is-link' : ''
-              }`}
-            >
-              <span>{type}</span>
-            </button>
-          </p>
-        ))}
-      </span>
-      <DevicesWrapper className="is-clearfix">
-        {deviceType === 'ios' ? (
-          <Device style={{ zoom: 0.8 }} type="iphone">
-            <DeviceEventPreview type="ios" deviceContents={contents} />
-          </Device>
-        ) : deviceType === 'android' ? (
-          <Device type="android">
-            <DeviceEventPreview type="android" deviceContents={contents} />
-          </Device>
-        ) : null}
-      </DevicesWrapper>
-    </>
+    dates.find((date) => moment(date.end_time).isAfter()) ??
+    dates[dates.length - 1]
   )
 }
 
-const DeviceEventPreview = ({ deviceContents, type }) => {
-  const time =
-    deviceContents && deviceContents.start_time
-      ? moment(deviceContents.start_time)
-      : moment()
+const isUpcoming = (event: ClubEvent): boolean =>
+  (event.showings ?? []).some((date) => moment(date.end_time).isAfter())
 
-  const endTime =
-    deviceContents && deviceContents.end_time
-      ? moment(deviceContents.end_time)
-      : moment().add(moment.duration({ hours: 1, minutes: 20 }))
+const startOf = (event: ClubEvent): number =>
+  moment(getMainDate(event)?.start_time ?? 0).valueOf()
 
-  const img = deviceContents.image && deviceContents.image.get('image')
-
-  return (
-    <div
-      style={{
-        backgroundColor: type === 'android' ? '#fafafa' : 'white',
-        height: '100%',
-      }}
-    >
-      <img
-        src={`/static/img/phone_header_${type}.png`}
-        style={{ width: '100%' }}
-      />
-      <EventBox className="is-clearfix" type={type}>
-        <div className="img-wrapper">
-          <img
-            src={
-              img instanceof File
-                ? URL.createObjectURL(img)
-                : (deviceContents._original &&
-                    deviceContents._original.image_url) ||
-                  deviceContents.image_url ||
-                  null
-            }
-          />
-        </div>
-        <div className="text">
-          <b className="title">{deviceContents.name || 'Your Title'}</b>
-          <span className="desc">
-            {deviceContents.description
-              ? stripTags(deviceContents.description) || 'Your Description'
-              : 'Your Description'}
-          </span>
-          <span className="date">
-            {type === 'android' ? (
-              <>
-                {time.format('h:mm A')} - {endTime.format('h:mm A')}
-              </>
-            ) : (
-              <>Today at {time.format('h:mma')}</>
-            )}
-          </span>
-        </div>
-      </EventBox>
-    </div>
-  )
-}
+const getTypeLabel = (type: EventValues['type']): string | undefined =>
+  EVENT_TYPES.find(({ value }) => value === type)?.label
 
 type EventsCardProps = {
   club: Club
 }
 
-export const EVENT_TYPES = [
-  {
-    value: ClubEventType.RECRUITMENT,
-    label: 'Recruitment',
-  },
-  {
-    value: ClubEventType.GBM,
-    label: 'General Body Meeting (GBM)',
-  },
-  {
-    value: ClubEventType.SOCIAL,
-    label: 'Social',
-  },
-  {
-    value: ClubEventType.CAREER,
-    label: 'Career',
-  },
-  {
-    value: ClubEventType.SPEAKER,
-    label: 'Speaker Event',
-  },
-  {
-    value: ClubEventType.FAIR,
-    label: `${FAIR_NAME} Fair`,
-  },
-  {
-    value: ClubEventType.OTHER,
-    label: 'Other',
-  },
-].filter(({ value }) => OBJECT_EVENT_TYPES.has(value))
-
-const eventTableFields = [
-  {
-    name: 'name',
-    label: 'Name',
-  },
-  {
-    name: 'earliest_start_time',
-    label: 'Start Time',
-    converter: (a: string): ReactElement<any> => (
-      <>{moment(a).format('MMM D, h:mma')}</>
-    ),
-  },
-  {
-    name: 'type',
-    label: 'Type',
-    converter: (a: ClubEventType): string =>
-      (EVENT_TYPES.find((v) => v.value === a) || { label: 'Unknown' }).label,
-  },
-  {
-    name: 'is_ics_event',
-    label: 'ICS',
-    converter: (a: boolean): ReactElement<any> => {
-      return a ? (
-        <span className="has-text-success">
-          <Icon name="check" />
-        </span>
-      ) : (
-        <span className="has-text-danger">
-          <Icon name="x" />
-        </span>
-      )
-    },
-  },
-  {
-    name: 'showings',
-    label: 'Dates',
-    converter: (showings: EventShowing[] | undefined): string =>
-      `${showings?.length ?? 0} date(s)`,
-  },
-]
-
-const showingTableFields = [
-  {
-    name: 'start_time',
-    label: 'Start Time',
-    converter: (a: string): ReactElement<any> => (
-      <>{moment(a).format('MMM D, h:mma')}</>
-    ),
-  },
-  {
-    name: 'end_time',
-    label: 'End Time',
-    converter: (a: string): ReactElement<any> => (
-      <>{moment(a).format('MMM D, h:mma')}</>
-    ),
-  },
-  {
-    name: 'location',
-    label: 'Location',
-  },
-  {
-    name: 'location_visible_to_public',
-    label: 'Public Location',
-    converter: (a?: boolean): string => (a ? 'Yes' : 'No'),
-  },
-  {
-    name: 'ticket_drop_time',
-    label: 'Ticket Drop',
-    converter: (a?: string | null): ReactElement | string =>
-      a ? <>{moment(a).format('MMM D, h:mma')}</> : 'N/A',
-  },
-  {
-    name: 'ticket_order_limit',
-    label: 'Order Limit',
-  },
-]
-
-const EventPreviewContainer = styled.div`
-  display: flex;
-  justify-content: space-around;
-  flex-wrap: wrap;
-`
-
-const EventPreviewDescriptionContainer = styled.div`
-  display: grid;
-  margin: auto 0;
-  width: 40%;
-`
-const PreviewContainer = styled.div`
-  margin-top: 2rem;
-  max-width: 40%;
-  box-shadow: 2px 2px 10px ${LIGHT_GRAY};
-  padding-bottom: 1em;
-  border-radius: 3px;
-`
-const EventPreview = ({ event }: { event: ClubEvent }) => (
-  <EventPreviewContainer>
-    <EventPreviewDescriptionContainer>
-      <h3 className="subtitle">Event Preview</h3>
-      <p>This is how your event will appear to students on the event page.</p>
-      {event.is_ics_event && (
-        <p className="mt-3">
-          This event was automatically imported from your ICS calendar. Any
-          changes you make to this event may be overwritten if you update your
-          calendar.
-        </p>
-      )}
-    </EventPreviewDescriptionContainer>
-    <PreviewContainer>
-      <EventModal
-        event={event}
-        start_time={event.earliest_start_time || ''}
-        end_time={event.latest_end_time || ''}
-      />
-    </PreviewContainer>
-    {/* TODO: uncomment device preview when we have mobile integration. */}
-    {/* <Devices contents={event} /> */}
-  </EventPreviewContainer>
-)
-
 export default function EventsCard({
   club,
 }: EventsCardProps): ReactElement<any> {
-  const [selectedEvent, setSelectedEvent] = useState<ClubEvent | null>(null)
-  const [formObject, setFormObject] = useState<
-    Partial<ClubEvent> & { image?: File | string | null }
-  >({})
+  const [view, setView] = useState<View>('upcoming')
+  const [events, setEvents] = useState<ClubEvent[] | null>(null)
+  // past events are only downloaded once someone looks at them
+  const [hasPast, setHasPast] = useState<boolean>(false)
+  const [drafts, setDrafts] = useState<EventDraft[]>([])
+  const [search, setSearch] = useState<string>('')
+  const [limit, setLimit] = useState<number>(PAGE_SIZE)
+  const [showImport, setShowImport] = useState<boolean>(false)
+  const [editing, setEditing] = useState<Editing | null>(null)
 
-  const [isEditing, setIsEditing] = useState<boolean>(false)
+  const [confirmDialog, confirm] = useConfirm()
 
-  const eventDetailsRef = useRef<HTMLDivElement>(null)
+  const closeEditor = useRef<(() => Promise<boolean>) | null>(null)
+  const openedFrom = useRef<HTMLElement | null>(null)
+  const latestRequest = useRef<number>(0)
 
-  const [isRecurring, setIsRecurring] = useState<boolean>(false)
-  const [showPastEvents, setShowPastEvents] = useState<boolean>(false)
+  const loadEvents = async (includePast: boolean): Promise<void> => {
+    const requestId = ++latestRequest.current
+    const since = moment().subtract(2, 'days').format('YYYY-MM-DD')
+    const resp = await doApiRequest(
+      `/clubs/${club.code}/events/?format=json${
+        includePast ? '' : `&latest_start_time__gte=${since}`
+      }`,
+    )
+    const json = await resp.json().catch(() => null)
+    if (requestId !== latestRequest.current) {
+      return
+    }
+    if (!resp.ok || !Array.isArray(json)) {
+      toast.error('Could not load your events. Please refresh the page.')
+      setEvents((previous) => previous ?? [])
+      return
+    }
+    setEvents(json)
+    setHasPast(includePast)
+  }
 
-  const eventFields = (
-    <>
-      <Field
-        name="name"
-        as={TextField}
-        required
-        helpText="Provide a descriptive name for the planned event."
-      />
-      <Field
-        name="url"
-        as={TextField}
-        type="url"
-        helpText="Provide a videoconference link to join the event (Zoom, Google Meet, etc)."
-        label="Meeting Link"
-      />
-      <Field name="image" as={FileField} isImage />
-      <Field
-        name="type"
-        as={SelectField}
-        required
-        choices={EVENT_TYPES}
-        serialize={({ value }) => value}
-        isMulti={false}
-        valueDeserialize={(val) => EVENT_TYPES.find((x) => x.value === val)}
-      />
-      <Field
-        name="description"
-        placeholder="Type your event description here!"
-        as={RichTextField}
-      />
-      {!isEditing && (
+  useEffect(() => {
+    loadEvents(false)
+    setDrafts(loadDrafts(club.code))
+  }, [club.code])
+
+  const changeView = (newView: View): void => {
+    setView(newView)
+    setLimit(PAGE_SIZE)
+    if (newView === 'past' && !hasPast) {
+      loadEvents(true)
+    }
+  }
+
+  const updateDrafts = (newDrafts: EventDraft[]): boolean => {
+    try {
+      localStorage.setItem(draftsKey(club.code), JSON.stringify(newDrafts))
+    } catch {
+      toast.error('Your browser could not save this draft.')
+      return false
+    }
+    setDrafts(newDrafts)
+    return true
+  }
+
+  const saveDraft = (values: EventValues): boolean => {
+    const id = editing?.draftId ?? `${Date.now()}`
+    const isSaved = updateDrafts([
+      // files can't be kept in browser storage
+      { id, values: { ...values, image: null } },
+      ...drafts.filter((draft) => draft.id !== id),
+    ])
+    if (isSaved) {
+      toast.success(
+        values.image
+          ? 'Saved to your drafts, without the image.'
+          : 'Saved to your drafts.',
+      )
+    }
+    return isSaved
+  }
+
+  const open = async (newEditing: Editing): Promise<void> => {
+    if (newEditing.key === editing?.key) {
+      return
+    }
+    const trigger = document.activeElement as HTMLElement | null
+    if (closeEditor.current && !(await closeEditor.current())) {
+      return
+    }
+    openedFrom.current = trigger
+    setEditing(newEditing)
+  }
+
+  const onClose = (): void => {
+    setEditing(null)
+    openedFrom.current?.focus({ preventScroll: true })
+  }
+
+  const createEvent = (values = emptyEvent()): Promise<void> =>
+    open({ key: `new-${Date.now()}`, values })
+
+  const openEvent = (event: ClubEvent): Promise<void> =>
+    open({
+      key: `event-${event.id}`,
+      values: toEventValues(event),
+      isImported: event.is_ics_event,
+    })
+
+  const deleteEvent = async ({
+    id,
+    name,
+  }: {
+    id: number
+    name: string
+  }): Promise<void> => {
+    const isConfirmed = await confirm({
+      title: `Delete "${name}"?`,
+      message: "All of its dates are deleted too. This can't be undone.",
+      confirmLabel: 'Delete Event',
+      cancelLabel: 'Keep Event',
+    })
+    if (!isConfirmed) {
+      return
+    }
+    const resp = await doApiRequest(
+      `/clubs/${club.code}/events/${id}/?format=json`,
+      { method: 'DELETE' },
+    )
+    if (!resp.ok) {
+      const json = await resp.json().catch(() => null)
+      toast.error(json ? formatResponse(json) : 'Could not delete this event.')
+      return
+    }
+    toast.success('Event deleted.')
+    setEvents((previous) => previous?.filter((e) => e.id !== id) ?? null)
+    setEditing((current) => (current?.values.id === id ? null : current))
+  }
+
+  const toEventItem = (event: ClubEvent): Item => {
+    const date = getMainDate(event)
+    const count = event.showings?.length ?? 0
+    return {
+      key: `event-${event.id}`,
+      name: event.name,
+      start: date?.start_time ?? null,
+      detail: [
+        date && moment(date.start_time).format('ddd h:mma'),
+        date?.location,
+        getTypeLabel(event.type),
+        count > 1 && `${count} dates`,
+        event.is_ics_event && 'Imported',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      search: `${event.name} ${date?.location ?? ''}`,
+      onOpen: () => openEvent(event),
+      actions: (
         <>
-          <hr />
-          <p className="mb-3 has-text-weight-bold">
-            Add details for the date of your event (your first date if multiple
-            dates are planned at non-recurring times):
-          </p>
-          <Field
-            name="start_time"
-            required
-            label="Date Start Time"
-            placeholder="When does the first date start?"
-            as={DateTimeField}
-          />
-          <Field
-            name="end_time"
-            required
-            label="Date End Time"
-            placeholder="When does the first date end?"
-            as={DateTimeField}
-          />
-          <Field
-            name="location"
-            label="Date Location"
-            as={TextField}
-            placeholder="Where will this date take place?"
-          />
-          <Field
-            name="location_visible_to_public"
-            as={CheckboxField}
-            label="If unchecked, people who are not signed in will not be shown the location."
-          />
-          <button
-            className="button is-small is-block mb-2 is-pulled-right"
-            onClick={() => setIsRecurring(!isRecurring)}
+          <IconButton
+            type="button"
+            className="is-extra"
+            title="Edit"
+            aria-label={`Edit ${event.name}`}
+            onClick={() => openEvent(event)}
           >
-            Make {isRecurring ? 'non-' : ''}recurring
-          </button>
-          {isRecurring && (
-            <>
-              <hr />
-              <p className="mb-3 has-text-weight-bold">
-                Add details for the recurring dates of your event:
-              </p>
-              <Field
-                name="offset"
-                label="Offset"
-                as={TextField}
-                type="number"
-                step={1}
-                required
-                placeholder="How many days apart are the dates?"
-              />
-              <Field
-                name="end_date"
-                label="End Date"
-                as={DateTimeField}
-                required
-                placeholder="When would you like the recurring dates to end?"
-              />
-            </>
-          )}
+            <Icon name="edit" alt="" />
+          </IconButton>
+          <IconButton
+            as="a"
+            className="is-extra"
+            href={`/events/${event.id}/`}
+            target="_blank"
+            rel="noreferrer"
+            title="View page"
+            aria-label={`View the page of ${event.name}`}
+          >
+            <Icon name="eye" alt="" />
+          </IconButton>
+          <IconButton
+            type="button"
+            title="Duplicate"
+            aria-label={`Duplicate ${event.name}`}
+            onClick={() => createEvent(duplicateEvent(event))}
+          >
+            <Icon name="copy" alt="" />
+          </IconButton>
+          <IconButton
+            type="button"
+            className="is-extra"
+            $danger
+            title="Delete"
+            aria-label={`Delete ${event.name}`}
+            onClick={() => deleteEvent(event)}
+          >
+            <Icon name="trash" alt="" />
+          </IconButton>
         </>
-      )}
-    </>
+      ),
+    }
+  }
+
+  const toDraftItem = ({ id, values }: EventDraft): Item => {
+    const date = values.dates[0]
+    const name = values.name || 'Untitled event'
+    return {
+      key: `draft-${id}`,
+      name,
+      start: date?.start_time ?? null,
+      detail: [
+        date?.start_time
+          ? moment(date.start_time).format('ddd h:mma')
+          : 'No date yet',
+        date?.location,
+        getTypeLabel(values.type),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      search: `${name} ${date?.location ?? ''}`,
+      onOpen: () => open({ key: `draft-${id}`, values, draftId: id }),
+      actions: (
+        <IconButton
+          type="button"
+          $danger
+          title="Delete draft"
+          aria-label={`Delete draft ${name}`}
+          onClick={async () => {
+            const isConfirmed = await confirm({
+              title: `Delete the draft "${name}"?`,
+              message: 'It is only saved in this browser.',
+              confirmLabel: 'Delete Draft',
+              cancelLabel: 'Keep Draft',
+            })
+            if (isConfirmed) {
+              updateDrafts(drafts.filter((draft) => draft.id !== id))
+              if (editing?.draftId === id) {
+                setEditing(null)
+              }
+            }
+          }}
+        >
+          <Icon name="trash" alt="" />
+        </IconButton>
+      ),
+    }
+  }
+
+  const upcoming = (events ?? [])
+    .filter(isUpcoming)
+    .sort((a, b) => startOf(a) - startOf(b))
+  const past = (events ?? [])
+    .filter((event) => !isUpcoming(event))
+    .sort((a, b) => startOf(b) - startOf(a))
+
+  const items =
+    view === 'drafts'
+      ? drafts.map(toDraftItem)
+      : (view === 'past' ? past : upcoming).map(toEventItem)
+  const query = search.trim().toLowerCase()
+  const found = items.filter((item) =>
+    item.search.toLowerCase().includes(query),
   )
+  const isLoading =
+    view !== 'drafts' && (events === null || (view === 'past' && !hasPast))
 
-  // Fields for the Event Showing form
-  const showingFields = (
-    <>
-      <Field
-        name="start_time"
-        required
-        placeholder="Date Start Time"
-        as={DateTimeField}
-      />
-      <Field
-        name="end_time"
-        required
-        placeholder="Date End Time"
-        as={DateTimeField}
-      />
-      <Field
-        name="location"
-        as={TextField}
-        placeholder="Date Location (Optional)"
-      />
-      <Field
-        name="location_visible_to_public"
-        as={CheckboxField}
-        label="If unchecked, people who are not signed in will not be shown the location."
-      />
-      <Field
-        name="ticket_drop_time"
-        id="ticket_drop_time"
-        placeholder="Ticket Drop Time (Optional)"
-        as={DateTimeField}
-        helpText="When tickets first become available. Leave blank if not ticketed or drop immediately."
-      />
-      <Field
-        name="ticket_order_limit"
-        label="Ticket Order Limit"
-        type="number"
-        min="1"
-        as={TextField}
-        helpText="Maximum tickets one user can get per order. Defaults to 10."
-      />
-    </>
-  )
-
-  const eventPreviewObject = selectedEvent
-    ? {
-        // Base with selected event data
-        ...(selectedEvent as ClubEvent),
-        // Overlay with current form state
-        ...formObject,
-        club_name: club.name,
-        image_url:
-          formObject.image && formObject.image instanceof File
-            ? URL.createObjectURL(formObject.image as File)
-            : (formObject.image_url ?? selectedEvent.image_url), // Use formObject URL first if available
-      }
-    : ({ club_name: club.name, ...formObject } as Partial<ClubEvent>)
-
-  // define earliest time for end time as a couple of days ago
-  const earliestEndTime = moment().subtract(2, 'days').format('YYYY-MM-DD')
+  const tabs: { name: View; label: string }[] = [
+    { name: 'upcoming', label: 'Upcoming' },
+    { name: 'past', label: 'Past' },
+    {
+      name: 'drafts',
+      label: drafts.length > 0 ? `Drafts (${drafts.length})` : 'Drafts',
+    },
+  ]
 
   return (
-    <BaseCard title="Events">
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '1rem',
-        }}
-      >
-        <Text style={{ marginBottom: 0 }}>
-          {club.approved || club.is_ghost
-            ? 'Manage events for this club. Events that have already passed are hidden by default.'
-            : 'Note: you must be an approved club to create publicly-viewable events.'}
-        </Text>
-        {(club.approved || club.is_ghost) && (
-          <Toggle
-            active={showPastEvents}
-            toggle={(_) => setShowPastEvents(!showPastEvents)}
-            club={club}
-            filterOffText="Current"
-            filterOnText="All (incl. Past)"
-          />
-        )}
-      </div>
-      <ModelForm
-        actions={(object) => (
-          <Link legacyBehavior href={{ pathname: `/events/${object.id}` }}>
-            <button className="button is-info is-small">
-              <Icon name="eye" /> Page
-            </button>
-          </Link>
-        )}
-        baseUrl={`/clubs/${club.code}/events/`}
-        defaultObject={{ location_visible_to_public: false }}
-        listParams={
-          showPastEvents ? '' : `&latest_start_time__gte=${earliestEndTime}`
-        }
-        keyField="id"
-        fields={eventFields}
-        fileFields={['image']}
-        tableFields={eventTableFields}
-        noun="Event"
-        currentTitle={(obj) => obj?.name ?? 'New Event'}
-        onEditPressed={() => {
-          setIsEditing(true)
-          eventDetailsRef.current?.scrollIntoView({
-            behavior: 'smooth',
-            block: 'start',
-          })
-        }}
-        onChange={(obj) => {
-          const eventObject = obj as ClubEvent | null
-          if (eventObject && eventObject.id) {
-            setSelectedEvent(eventObject)
-            setIsEditing(true)
-          } else {
-            setSelectedEvent(null)
-            setIsEditing(false)
-          }
-          setFormObject(
-            (eventObject ?? {}) as Partial<ClubEvent> & {
-              image?: File | string | null
-            },
-          )
-        }}
-      />
-      {selectedEvent && (
-        <div className="mt-5">
-          <h3 className="title is-4">Dates for {selectedEvent.name}</h3>
-          <Text className="mb-3">
-            Add or manage specific dates, times, and locations for this event.
-          </Text>
-          <ModelForm
-            key={selectedEvent.id}
-            baseUrl={`/events/${selectedEvent.id}/showings/`}
-            initialData={selectedEvent.showings || []}
-            defaultObject={{ location_visible_to_public: false }}
-            keyField="id"
-            fields={showingFields}
-            tableFields={showingTableFields}
-            allowDeletion={false}
-            noun="Date"
-            currentTitle={(obj) => {
-              if (!obj) return 'New Date'
-              const showing = obj as EventShowing
-              const start = moment(showing.start_time).format('MMM D, h:mma')
-              const end = moment(showing.end_time).format('h:mma')
-              return `${start} - ${end} ${showing.location ? `(${showing.location})` : ''}`
-            }}
-            onEditPressed={() => {
-              eventDetailsRef.current?.scrollIntoView({
-                behavior: 'smooth',
-                block: 'start',
-              })
-            }}
-            actions={(showing: EventShowing) => (
-              <Link
-                href={`/events/${selectedEvent.id}/tickets/${showing.id}/?action=create`}
-                target="_blank"
+    <Page>
+      <Bar>
+        <PageHeading>
+          <PageTitle>Events</PageTitle>
+          <button
+            type="button"
+            className="button"
+            aria-expanded={showImport}
+            onClick={() => setShowImport(!showImport)}
+          >
+            Import Calendar
+          </button>
+          <button
+            type="button"
+            className="button is-primary"
+            onClick={() => createEvent()}
+          >
+            <Icon name="plus" alt="" /> Create Event
+          </button>
+        </PageHeading>
+        <Tools>
+          <Tabs>
+            {tabs.map(({ name, label }) => (
+              <Tab
+                key={name}
+                type="button"
+                aria-pressed={view === name}
+                data-label={label}
+                $active={view === name}
+                onClick={() => changeView(name)}
               >
-                <button className="button is-small is-primary">
-                  <Icon name="credit-card" />{' '}
-                  {showing.ticketed ? 'Manage Tickets' : 'Add Tickets'}
-                </button>
-              </Link>
-            )}
-            onUpdate={(updatedShowings) => {
-              setSelectedEvent((prev) =>
-                prev
-                  ? { ...prev, showings: updatedShowings as EventShowing[] }
-                  : null,
-              )
+                {label}
+              </Tab>
+            ))}
+          </Tabs>
+          <input
+            className="input"
+            type="text"
+            aria-label="Search events"
+            placeholder="Search by name or location"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setLimit(PAGE_SIZE)
             }}
+          />
+        </Tools>
+      </Bar>
+      {showImport && (
+        <div
+          className="mb-3"
+          ref={(element) => element?.scrollIntoView({ block: 'nearest' })}
+        >
+          <EventsImportCard
+            club={club}
+            onFetchEvents={() => loadEvents(hasPast)}
           />
         </div>
       )}
-
-      {(selectedEvent || Object.keys(formObject).length > 0) && (
-        <div ref={eventDetailsRef} className="mt-4">
-          <Line />
-          <EventPreview event={eventPreviewObject as ClubEvent} />
-        </div>
+      {!(club.approved || club.is_ghost) && (
+        <p className="mb-3">
+          Your club must be approved before the public can see its events.
+        </p>
       )}
-    </BaseCard>
+      {isLoading ? (
+        <Loading />
+      ) : found.length === 0 ? (
+        <Empty>
+          {query
+            ? `Nothing matches "${search.trim()}".`
+            : view === 'drafts'
+              ? 'No drafts. New events you leave unfinished are kept here, in this browser only.'
+              : view === 'past'
+                ? 'No past events.'
+                : 'No upcoming events. Create one to get started.'}
+        </Empty>
+      ) : (
+        <List>
+          {found.slice(0, limit).map((item) => (
+            <Row key={item.key} $active={editing?.key === item.key}>
+              <RowMain type="button" onClick={item.onOpen}>
+                <span className="day">
+                  {item.start ? (
+                    <>
+                      {moment(item.start).format('MMM')}
+                      <b>{moment(item.start).format('D')}</b>
+                    </>
+                  ) : (
+                    <Icon name="calendar" alt="" />
+                  )}
+                </span>
+                <span className="text">
+                  <div className="name">{item.name}</div>
+                  <div className="detail">{item.detail}</div>
+                </span>
+              </RowMain>
+              {item.actions}
+            </Row>
+          ))}
+        </List>
+      )}
+      {!isLoading && found.length > limit && (
+        <button
+          type="button"
+          className="button mt-3"
+          onClick={() => setLimit(limit + PAGE_SIZE)}
+        >
+          Show {Math.min(PAGE_SIZE, found.length - limit)} more
+        </button>
+      )}
+      {view === 'drafts' && found.length > 0 && (
+        <p className="mt-3">Drafts are only saved in this browser.</p>
+      )}
+      {confirmDialog}
+      {editing && (
+        <EventEditor
+          key={editing.key}
+          club={club}
+          initialValues={editing.values}
+          isImported={editing.isImported}
+          closeRef={closeEditor}
+          onClose={onClose}
+          onSaveDraft={saveDraft}
+          onDelete={deleteEvent}
+          onSaved={() => {
+            if (editing.draftId) {
+              updateDrafts(drafts.filter(({ id }) => id !== editing.draftId))
+            }
+            loadEvents(hasPast)
+          }}
+        />
+      )}
+    </Page>
   )
 }

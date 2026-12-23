@@ -22,7 +22,7 @@ const PRIMARY_TAB_NAMES = [
 const EXTRA_TAB_NAMES = ['applications', 'notes', 'organization']
 
 // these tabs render their own heading
-const SELF_TITLED = new Set(['info'])
+const SELF_TITLED = new Set(['info', 'events'])
 
 const TAB_ICONS: Record<string, string> = {
   info: 'edit',

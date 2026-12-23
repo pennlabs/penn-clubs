@@ -89,7 +89,8 @@ const makeSelectStyles = ({
     paddingTop: 0,
     paddingBottom: 0,
   }),
-  menuPortal: (style) => ({ ...style, zIndex: 80 }),
+  // above panels and modals, which contain selects too
+  menuPortal: (style) => ({ ...style, zIndex: 1100 }),
   option: (style, state) => ({
     ...style,
     fontSize,

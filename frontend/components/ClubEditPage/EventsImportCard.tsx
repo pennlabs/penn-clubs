@@ -41,6 +41,7 @@ export default function EventsImportCard({
     })
     const json = await resp.json()
     toast[json.success ? 'success' : 'error'](json.message)
+    onFetchEvents && onFetchEvents()
     setDeleting(false)
   }
 

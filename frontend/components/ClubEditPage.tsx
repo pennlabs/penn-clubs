@@ -58,7 +58,6 @@ import ApplicationsCard from './ClubEditPage/ApplicationsCard'
 import ClubEditTabView from './ClubEditPage/ClubEditTabView'
 import ClubFairCard from './ClubEditPage/ClubFairCard'
 import DeleteClubCard from './ClubEditPage/DeleteClubCard'
-import EventsImportCard from './ClubEditPage/EventsImportCard'
 import PotentialMemberCard from './ClubEditPage/PotentialMemberCard'
 import QuestionsCard from './ClubEditPage/QuestionsCard'
 import RenewCard from './ClubEditPage/RenewCard'
@@ -322,12 +321,7 @@ const ClubForm = ({
       {
         name: 'events',
         label: 'Events',
-        content: (
-          <>
-            <EventsImportCard club={club} />
-            <EventsCard club={club} />
-          </>
-        ),
+        content: <EventsCard club={club} />,
       },
       {
         name: 'recruitment',
