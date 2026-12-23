@@ -1,23 +1,30 @@
+import Link from 'next/link'
 import { ReactElement, ReactNode } from 'react'
 import Select from 'react-select'
-import styled from 'styled-components'
+import styled, { createGlobalStyle } from 'styled-components'
 
-import { GREEN } from '../../constants/colors'
-import { MD, mediaMaxWidth, NAV_HEIGHT } from '../../constants/measurements'
+import { BORDER, GREEN } from '../../constants/colors'
+import { MD, mediaMaxWidth } from '../../constants/measurements'
+import { HOME_ROUTE, SETTINGS_ROUTE } from '../../constants/routes'
+import { UserInfo } from '../../types'
+import { SHOW_FEEDBACK, SITE_LOGO, SITE_NAME } from '../../utils/branding'
 import { Icon } from '../common'
 import {
   selectComponents,
   selectMenuPortalTarget,
   selectMenuStyles,
 } from '../common/selectStyles'
+import Feedback from '../Header/Feedback'
 import {
   ADMIN_ACCENT,
   ADMIN_BORDER,
   ADMIN_CANVAS,
   ADMIN_FONT,
   ADMIN_INPUT_BORDER,
+  ADMIN_MUTED,
   ADMIN_NAVY,
   ADMIN_RADIUS,
+  THIN_SCROLLBAR,
 } from './adminTheme'
 
 export type AdminNavItem = {
@@ -26,37 +33,149 @@ export type AdminNavItem = {
   icon: string
 }
 
-const Body = styled.div`
+// past this width, the sidebar and content are centered
+const MAX_CONTENT_WIDTH = '1440px'
+
+const Page = styled.div`
+  --admin-gutter: max(0px, (100vw - ${MAX_CONTENT_WIDTH}) / 2);
+  background: white;
+  box-sizing: border-box;
   display: flex;
-  align-items: flex-start;
-  gap: 24px;
-  padding: 1rem 0;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+`
+
+const Frame = styled.div`
+  background: white;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+`
+
+const TopBar = styled.header`
+  background: white;
+  border-bottom: 1px solid ${BORDER};
+  box-shadow: 0 1px 4px 0 ${BORDER};
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px 0 20px;
+  flex-shrink: 0;
+  height: 60px;
+  position: sticky;
+  top: 0;
+  z-index: 40;
 
   ${mediaMaxWidth(MD)} {
-    clear: both;
-    display: block;
+    box-shadow: none;
+  }
+`
+
+const Brand = styled.a`
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: ${ADMIN_NAVY};
+  font-weight: 700;
+  font-size: 20px;
+  text-decoration: none;
+
+  &:hover {
+    color: ${ADMIN_NAVY};
+  }
+`
+
+const Logo = styled.img`
+  height: 27px;
+  width: 31px;
+  object-fit: contain;
+`
+
+const TopLinks = styled.nav`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+`
+
+const TopLink = styled.a`
+  color: ${ADMIN_NAVY};
+  font-size: 16px;
+  text-decoration: none;
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  &:hover {
+    color: ${ADMIN_NAVY};
+  }
+`
+
+const Body = styled.div`
+  display: flex;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 0 16px var(--admin-gutter);
+
+  ${mediaMaxWidth(MD)} {
+    padding: 20px 16px 16px;
   }
 `
 
 const Sidebar = styled.nav`
   width: 208px;
   flex-shrink: 0;
+  padding: 24px 12px 8px;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  height: 100%;
+  overflow: auto;
   position: sticky;
-  top: calc(${NAV_HEIGHT} + 1rem);
+  top: 0;
+  align-self: stretch;
 
   ${mediaMaxWidth(MD)} {
     display: none;
   }
 `
 
+const ClubCard = styled.div`
+  background: ${ADMIN_CANVAS};
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+`
+
+const ClubName = styled.div`
+  color: ${ADMIN_NAVY};
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.3;
+`
+
+const AdminMode = styled.div`
+  color: #42424f;
+  font-size: 11px;
+  margin-top: 2px;
+`
+
 const NavButton = styled.button<{ $active?: boolean }>`
   appearance: none;
   border: 0;
   background: ${({ $active }) => ($active ? ADMIN_CANVAS : 'transparent')};
-  color: ${ADMIN_NAVY};
+  /* the other pages step back so that the current one stands out */
+  color: ${({ $active }) => ($active ? ADMIN_NAVY : ADMIN_MUTED)};
   border-radius: 6px;
   text-align: left;
   font-size: 14px;
@@ -69,6 +188,7 @@ const NavButton = styled.button<{ $active?: boolean }>`
 
   &:hover {
     background: ${ADMIN_CANVAS};
+    color: ${ADMIN_NAVY};
   }
 `
 
@@ -80,14 +200,30 @@ const ExtraLabel = styled.div`
   letter-spacing: 0.04em;
 `
 
-const Main = styled.div`
-  flex: 1;
-  min-width: 0;
+// the content scrolls, so don't reserve a scroll bar for the whole window too
+const HideWindowScrollbar = createGlobalStyle`
+  html:root {
+    overflow-y: auto;
+  }
 `
 
-const Canvas = styled.div`
+const Canvas = styled.main`
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  /* the right space is in here so that the scroll bar is at the window's edge */
+  padding: 24px calc(24px + var(--admin-gutter)) 32px 8px;
+  overflow: auto;
+  ${THIN_SCROLLBAR}
+  /* sticky bars sit flush with the top, not below the padding */
+  --admin-sticky-top: -24px;
   font-size: ${ADMIN_FONT};
   color: ${ADMIN_NAVY};
+
+  ${mediaMaxWidth(MD)} {
+    padding: 0 0 32px;
+    --admin-sticky-top: 0px;
+  }
 
   .box,
   .file-cta,
@@ -352,6 +488,11 @@ const Canvas = styled.div`
     font-size: ${ADMIN_FONT};
   }
 
+  /* links are blue otherwise */
+  a.button:not([class*='is-']) {
+    color: ${ADMIN_NAVY};
+  }
+
   .button.is-primary,
   .button.is-link:not(.is-light) {
     background-color: ${ADMIN_ACCENT};
@@ -369,13 +510,32 @@ const Canvas = styled.div`
     color: ${ADMIN_NAVY};
   }
 
+  /* phones zoom in on fields with smaller text */
+  ${mediaMaxWidth(MD)} {
+    input:not([type='checkbox']):not([type='radio']),
+    textarea,
+    .input,
+    .textarea {
+      font-size: 16px !important;
+    }
+  }
+
   .help.is-danger {
     color: #b3202a;
   }
 `
 
+const Main = styled.div`
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+`
+
 const MobileNav = styled.div`
   display: none;
+  flex-shrink: 0;
   padding: 0 0 16px;
   position: relative;
   z-index: 6;
@@ -388,6 +548,7 @@ const MobileNav = styled.div`
 export const PageHeading = styled.div`
   display: flex;
   align-items: baseline;
+  min-height: 36px;
   flex-wrap: wrap;
   gap: 12px;
   margin: 0 0 16px;
@@ -415,6 +576,9 @@ export const ViewLink = styled.a`
 `
 
 type Props = {
+  clubName: string
+  inactive?: boolean
+  userInfo?: UserInfo
   items: AdminNavItem[]
   extraItems?: AdminNavItem[]
   active: string
@@ -422,21 +586,18 @@ type Props = {
   children: ReactNode
 }
 
-/**
- * Lays out the club admin pages with a sidebar for switching between them.
- * On small screens, the sidebar is replaced by a dropdown.
- */
 export default function ClubAdminShell({
+  clubName,
+  inactive,
+  userInfo,
   items,
   extraItems = [],
   active,
   onNavigate,
   children,
 }: Props): ReactElement<any> {
-  const options = [...items, ...extraItems].map((item) => ({
-    value: item.name,
-    label: item.label,
-  }))
+  const accountName = userInfo?.name || userInfo?.username
+  const allItems = [...items, ...extraItems]
 
   const renderItem = (item: AdminNavItem) => (
     <NavButton
@@ -452,36 +613,85 @@ export default function ClubAdminShell({
   )
 
   return (
-    <Body>
-      <Sidebar aria-label="Club admin">
-        {items.map(renderItem)}
-        {extraItems.length > 0 && (
-          <>
-            <ExtraLabel>More</ExtraLabel>
-            {extraItems.map(renderItem)}
-          </>
-        )}
-      </Sidebar>
-      <Main>
-        <MobileNav>
-          <Select
-            aria-label="Club admin section"
-            styles={selectMenuStyles}
-            components={selectComponents}
-            menuPortalTarget={selectMenuPortalTarget}
-            menuPosition="fixed"
-            isSearchable={false}
-            options={options}
-            value={options.find((item) => item.value === active) ?? null}
-            onChange={(option) => {
-              if (option) {
-                onNavigate(option.value)
-              }
-            }}
-          />
-        </MobileNav>
-        <Canvas>{children}</Canvas>
-      </Main>
-    </Body>
+    <Page>
+      <HideWindowScrollbar />
+      <Frame>
+        <TopBar>
+          <Link href={HOME_ROUTE} passHref legacyBehavior>
+            <Brand>
+              <Logo src={SITE_LOGO} alt="" />
+              {SITE_NAME}
+            </Brand>
+          </Link>
+          <TopLinks aria-label="Site">
+            <Link href="/clubs" passHref legacyBehavior>
+              <TopLink>Clubs</TopLink>
+            </Link>
+            <Link href="/events" passHref legacyBehavior>
+              <TopLink>Events</TopLink>
+            </Link>
+            <Link href="/faq" passHref legacyBehavior>
+              <TopLink>FAQ</TopLink>
+            </Link>
+            {accountName && (
+              <Link href={SETTINGS_ROUTE} passHref legacyBehavior>
+                <TopLink>
+                  <Icon name="user" alt="" size="1rem" />
+                  {accountName}
+                </TopLink>
+              </Link>
+            )}
+          </TopLinks>
+        </TopBar>
+        <Body>
+          <Sidebar aria-label="Club admin">
+            <ClubCard>
+              <ClubName>{clubName}</ClubName>
+              <AdminMode>{inactive ? 'Inactive' : 'Admin Mode'}</AdminMode>
+            </ClubCard>
+            {items.map(renderItem)}
+            {extraItems.length > 0 && (
+              <>
+                <ExtraLabel>More</ExtraLabel>
+                {extraItems.map(renderItem)}
+              </>
+            )}
+          </Sidebar>
+          <Main>
+            <MobileNav>
+              <Select
+                aria-label="Club admin section"
+                styles={selectMenuStyles}
+                components={selectComponents}
+                menuPortalTarget={selectMenuPortalTarget}
+                menuPosition="fixed"
+                isSearchable={false}
+                options={allItems.map((item) => ({
+                  value: item.name,
+                  label: item.label,
+                }))}
+                value={
+                  allItems
+                    .map((item) => ({
+                      value: item.name,
+                      label: item.label,
+                    }))
+                    .find((item) => item.value === active) ?? null
+                }
+                onChange={(option) => {
+                  if (option) {
+                    onNavigate(option.value)
+                  }
+                }}
+              />
+            </MobileNav>
+            <Canvas className="admin-canvas" id="club-edit-content">
+              {children}
+            </Canvas>
+          </Main>
+        </Body>
+        {SHOW_FEEDBACK && <Feedback />}
+      </Frame>
+    </Page>
   )
 }

@@ -1,6 +1,7 @@
 import { useRouter } from 'next/router'
 import { ReactElement, ReactNode, useEffect, useState } from 'react'
 
+import { UserInfo } from '../../types'
 import ClubAdminShell, {
   AdminNavItem,
   PageHeading,
@@ -48,9 +49,19 @@ type Props = {
   tabs: EditTab[]
   tab?: string | null
   route: string
+  clubName: string
+  inactive?: boolean
+  userInfo?: UserInfo
 }
 
-const ClubEditTabView = ({ tabs, tab, route }: Props): ReactElement<any> => {
+const ClubEditTabView = ({
+  tabs,
+  tab,
+  route,
+  clubName,
+  inactive,
+  userInfo,
+}: Props): ReactElement<any> => {
   const router = useRouter()
   const [currentTab, setCurrentTab] = useState<string | null>(tab ?? null)
 
@@ -105,6 +116,9 @@ const ClubEditTabView = ({ tabs, tab, route }: Props): ReactElement<any> => {
 
   return (
     <ClubAdminShell
+      clubName={clubName}
+      inactive={inactive}
+      userInfo={userInfo}
       items={items}
       extraItems={extraItems}
       active={activeName}

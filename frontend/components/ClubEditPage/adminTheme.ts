@@ -1,4 +1,5 @@
 export const ADMIN_NAVY = '#1f2049'
+export const ADMIN_MUTED = '#5a5a6b'
 export const ADMIN_CANVAS = '#f3f3f3'
 export const ADMIN_BORDER = '#e2e2e9'
 export const ADMIN_INPUT_BORDER = '#cfcfd8'
@@ -6,3 +7,5 @@ export const ADMIN_ACCENT = '#4954f4'
 export const ADMIN_RADIUS = '6px'
 export const ADMIN_PAD_FIELD = '1.5rem'
 export const ADMIN_FONT = '0.875rem'
+export const THIN_SCROLLBAR =
+  'scrollbar-width: thin; scrollbar-color: #c4c4c4 transparent;'

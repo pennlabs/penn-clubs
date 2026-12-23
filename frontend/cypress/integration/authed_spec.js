@@ -95,7 +95,7 @@ describe('Authenticated user tests', () => {
         pressEnter: false,
       },
       {
-        label: 'What is the membership process to join your club?',
+        label: 'Admission Category',
         value: 'Open Membership',
         pressEnter: true,
       },

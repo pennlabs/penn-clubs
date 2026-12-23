@@ -45,7 +45,7 @@ describe(
       cy.contains('Save').click({ force: true })
 
       // go back to club page, ensure edited title is shown
-      cy.contains('View Club').scrollIntoView().click({ force: true })
+      cy.contains('View Page').scrollIntoView().click({ force: true })
       cy.contains('Penn Pre-Professional Juggling Organization - Edited')
 
       // revert edits
@@ -60,7 +60,7 @@ describe(
       cy.contains('Save').click()
 
       // go back to club page, ensure reverted title is shown
-      cy.contains('View Club').scrollIntoView().click({ force: true })
+      cy.contains('View Page').scrollIntoView().click({ force: true })
       cy.contains('Penn Pre-Professional Juggling Organization')
     })
 
