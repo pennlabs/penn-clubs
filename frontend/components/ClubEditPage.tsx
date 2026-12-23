@@ -52,6 +52,7 @@ import AdminNoteCard from './ClubEditPage/AdminNoteCard'
 import AdvisorCard from './ClubEditPage/AdvisorCard'
 import AnalyticsCard from './ClubEditPage/AnalyticsCard'
 import ApplicationsCard from './ClubEditPage/ApplicationsCard'
+import ClubEditTabView from './ClubEditPage/ClubEditTabView'
 import ClubFairCard from './ClubEditPage/ClubFairCard'
 import DeleteClubCard from './ClubEditPage/DeleteClubCard'
 import EnableSubscriptionCard from './ClubEditPage/EnableSubscriptionCard'
@@ -69,9 +70,9 @@ import {
   Loading,
   Metadata,
   Text,
+  WideContainer,
 } from './common'
 import AuthPrompt from './common/AuthPrompt'
-import { BrowserTabView } from './TabView'
 
 type ClubFormProps = {
   clubId: string | undefined
@@ -426,9 +427,11 @@ const ClubForm = ({
   const showInactiveTag = !(club && club.active) && isEdit
 
   const isViewButton = isEdit && club
+  // the sidebar needs the extra width, the creation form does not
+  const PageContainer = isEdit ? WideContainer : Container
 
   return (
-    <Container>
+    <PageContainer>
       {metadata}
       <InfoPageTitle>
         {nameOrDefault}
@@ -468,7 +471,11 @@ const ClubForm = ({
         </>
       )}
       {isEdit ? (
-        <BrowserTabView tabs={tabs} tab={tab} route={CLUB_EDIT_ROUTE(clubId)} />
+        <ClubEditTabView
+          tabs={tabs}
+          tab={tab}
+          route={CLUB_EDIT_ROUTE(clubId)}
+        />
       ) : (
         <div style={{ marginTop: '1em' }}>
           <ClubEditCard
@@ -489,7 +496,7 @@ const ClubForm = ({
           />
         </div>
       )}
-    </Container>
+    </PageContainer>
   )
 }
 
